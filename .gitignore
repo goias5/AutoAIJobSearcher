@@ -1,0 +1,11 @@
+private/
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+*.sqlite*
+*.pdf
+*.log
+*.csv
+*.zip
+.runtime/

@@ -1,0 +1,256 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vagas • Painel local</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#182839;font:15px/1.55 'Segoe UI',sans-serif}header,nav,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{background:#112d37;color:white;padding:18px 5%}strong{font-size:20px}header small{color:#a6ddd0;letter-spacing:2px}main{max-width:1330px;margin:auto;padding:24px 4%}button,a,input,textarea,select{font:inherit;border:1px solid #ccd5da;border-radius:9px;padding:9px 14px;background:white;color:inherit}button,a{cursor:pointer;text-decoration:none;font-weight:600}button:hover,a:hover{border-color:#158572}header button{color:#18383e}.on,.go{background:#09695d;color:white;border-color:#09695d}header .go{background:#96f2ca;color:#103834}button:disabled{opacity:.6}.push{margin-left:auto}h1,h2,h3,p{margin:0 0 10px}h1{letter-spacing:-1px;font-size:30px}small,.dim,footer{color:#526878}nav{margin:20px 0}nav button{border-radius:22px}#split{display:grid;grid-template-columns:minmax(320px,39%) 1fr;gap:20px}#list,article{max-height:68vh;overflow:auto}#list button,article,dialog{background:white;border:1px solid #dbe3e8;border-radius:14px;padding:18px}#list button{display:block;width:100%;margin-bottom:8px;text-align:left;font-weight:400;overflow-wrap:anywhere}#list button.active,#list button:hover{border-color:#128773;background:#eaf8f3}#list b{display:block;font-size:16px}article{padding:26px;overflow-wrap:anywhere}i{font-style:normal;float:right;font-weight:700;color:#09695d;background:#d9f5e8;border-radius:8px;padding:4px 9px;margin-left:6px}details{margin:14px 0;padding:12px 0;border-top:1px solid #e1e7ec}summary{cursor:pointer;font-weight:bold}textarea,input:not([type=checkbox]){width:100%;margin:4px 0 10px}input[type=checkbox]{accent-color:#09695d}label{display:block;margin-top:8px}textarea{min-height:90px}dialog{max-width:min(650px,96vw);width:100%;padding:26px;color:inherit}dialog::backdrop{background:#0d263780}pre{white-space:pre-wrap;font:inherit}footer{margin-top:18px;font-size:13px}#q{width:210px;margin:0 0 0 auto}#msg{background:#fff1cc;padding:10px 16px;border-radius:8px;margin-bottom:14px}#msg:empty{display:none}#draft{min-height:180px}.tag{font-size:13px;font-weight:700;color:#086758;text-transform:uppercase;letter-spacing:1px}@media(max-width:780px){#split{display:block}#list{max-height:31vh;margin-bottom:15px}article{max-height:none}#q{width:100%}}
+#profile{width:720px}#profile select{width:100%;margin:5px 0 9px;min-width:0}.pay{margin:16px 0;border:1px solid #cddfdd;border-radius:14px;padding:12px 15px;background:#f4faf8;min-width:0}.pay legend{font-weight:650;color:#095a50}.pay small{display:inline-block}#salaryControls,.limits:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#modeOptions label{display:flex;align-items:center;gap:6px;border:1px solid #bdcfcb;background:white;padding:8px 14px;border-radius:18px;margin:0 0 8px;cursor:pointer}#modeOptions label:has(:checked){background:#d2f3e8;border-color:#138575;color:#065c50}.clearModes{background:none;border:0;padding:2px;color:#09695d;font-size:13px;text-decoration:underline}#prefs>button.go{position:sticky;bottom:0;box-shadow:0 3px 14px #112d372b}@media(max-width:640px){#salaryControls{grid-template-columns:1fr}}
+</style><link rel="stylesheet" href="/ui/profile.css">
+<header><strong>↗ &nbsp;Vagas</strong><small>LOCAL</small><button class="push" onclick="openProfile()">Meu perfil</button><button onclick="questions()">Central de respostas</button><button onclick="$('otherBox').showModal()">Sites de vagas</button><button class="go" id="sync"  onclick="sync()">Atualizar vagas</button></header>
+<main><div id="msg" role="status"></div><div class="row"><h1>Vagas abertas</h1><button class="push" id="rank" onclick="analyze()">Analisar com IA local</button><button class="go" id="batch" onclick="reviewBatch()">Aplicar nas prontas</button></div><p id="message"></p><div id="info" class="dim"></div><nav id="tabs"></nav>
+<div id="split"><section id="list"></section><article id="view"></article></div>
+<footer><span id="health"></span><a class="push" href="/export">Exportar acompanhamento · CSV</a></footer>
+</main>
+<dialog id="profile" aria-labelledby="profileTitle">
+<div class="top"><div class="row"><h2 id="profileTitle">Meu perfil</h2><button type="button" class="push" onclick="$('profile').close()">Fechar</button></div><nav aria-label="Seções do perfil"><button type="button" data-dest="personal" onclick="goProfile(this)">Currículo</button><button type="button" data-dest="commonSection" onclick="goProfile(this)">Respostas</button><button type="button" data-dest="employmentSection"  onclick="goProfile(this)">Emprego</button><button type="button" data-dest="career"  onclick="goProfile(this)">Cargos</button><button type="button" data-dest="where" onclick="goProfile(this)">Locais</button><button type="button" data-dest="when" onclick="goProfile(this)">Disponibilidade</button><button type="button" data-dest="money" onclick="goProfile(this)">Salário</button><button type="button" data-dest="letters" onclick="goProfile(this)">Cartas</button><button type="button" data-dest="more" onclick="goProfile(this)">Filtros</button></nav></div>
+<form id="prefs"><div id="profileBody">
+<section id="personal" class="group">
+<div class="row"><button type="button" onclick="openPersonal()">CPF, nacionalidade e inclusão</button><button type="button" onclick="questions()">Central de respostas</button></div>
+<small>Os dados protegidos e as respostas têm salvamento próprio.</small><br>
+<div class="row"><h3 id="pdfstate"></h3><a id="download" class="push" href="/resume">Baixar PDF salvo</a></div>
+<details><summary>Enviar ou substituir currículo</summary><p>O PDF fica neste computador. Substituí-lo reinicia os dados do candidato, suas respostas e a apresentação.</p><input type="file" id="file" accept=".pdf"><button type="button" onclick="upload()">Substituir currículo</button><details><summary>Ver texto extraído</summary><pre id="cv"></pre></details></details>
+<div class="pair"><label>Nome completo<input name="name"></label><label>Sobrenome para formulários<input name="surname"></label><label>E-mail de contato<input name="email" type="email" autocomplete="email"></label><label>Telefone com DDI<input name="phone" type="tel" autocomplete="tel" placeholder="+55 11 99999-9999"></label></div>
+<small>O app reutiliza os contatos confirmados e identifica o DDI pelo prefixo internacional.</small>
+<label>Cidade de residência atual<input name="residence" placeholder="Cidade, estado e país"></label><small>Informe onde mora, mesmo que queira trabalhar em outra cidade.</small><button id="homeSuggestion" type="button" hidden></button><label>LinkedIn<input name="linkedin" type="url"></label>
+<label>Competências que você domina<textarea name="skills"></textarea></label>
+<small>Revise as competências e separe-as por vírgula. A análise usa as experiências e os projetos do PDF.</small>
+<input type="hidden" name="experience">
+</section>
+<section class="group" id="commonSection"><h3>Respostas reutilizáveis</h3><p class="dim">Preencha só o que quiser compartilhar. As respostas valem para perguntas equivalentes em diferentes empresas. Você pode personalizar por empresa na Central.</p><input type="hidden" name="common"><div id="commonControls"></div></section>
+<section id="employmentSection"  class="group">
+<h3>Emprego e remuneração atual</h3>
+<small>Campos opcionais. Só informe o que deseja compartilhar nas perguntas correspondentes. A pretensão salarial fica em Salário.</small>
+<label>Situação profissional<select name="employment" onchange="updateEmployment()"><option value="">Não informado</option><option value="employed">Empregado</option><option value="independent">Autônomo ou empreendedor</option><option value="unemployed">Não estou trabalhando</option></select></label>
+<div id="employerBlock">
+<label>Nome completo da empresa atual<input name="employer"></label>
+<label>Salário base atual em reais (R$)<input name="current_pay" inputmode="decimal" placeholder="Informe o valor somente se desejar"></label>
+<label><input name="share_pay" type="checkbox" onchange="updateEmployment()"> Usar este valor em perguntas de salário base atual em reais</label>
+<label>Recebe remuneração variável, bônus ou PLR?<select name="variable_pay" onchange="updateEmployment()"><option value="">Não informado</option><option value="yes">Sim</option><option value="no">Não</option></select></label>
+<label id="variableBlock">Tipo e valor ou percentual para compartilhar<textarea name="variable_details"></textarea></label>
+</div>
+<h3 style="margin-top:20px">Prática com tecnologias</h3>
+<label>Tecnologias usadas com IA, sem domínio independente<input name="ai_skills" placeholder="Separe por vírgulas"></label>
+<small>Não contam como domínio prático na pontuação nem nas cartas. O PDF original não é alterado.</small>
+<label>Anos de prática em backend com Node.js e TypeScript<input name="node_years" inputmode="decimal" placeholder="Deixe em branco se não souber"></label>
+</section>
+<section id="career"  class="group"><h3>Cargos e experiência</h3>
+<input type="hidden" name="categories"><input type="hidden" name="contracts"><input type="hidden" name="seniority"><input type="hidden" name="roles"><input type="hidden" name="support"><div id="roleControls"></div></section>
+<section id="where" class="group"><h3>Onde você quer trabalhar?</h3>
+
+<fieldset class="pay"><legend>Modalidades aceitas</legend>
+<input type="hidden" name="workstyle"><input hidden type="checkbox" name="remote">
+<div class="row" id="modeOptions"></div>
+<small id="modeHelp"></small> <button type="button" class="clearModes" onclick="changeModes(true)">Aceitar todas</button>
+</fieldset>
+<input type="hidden" name="places"><input type="hidden" name="countries"><div id="locationControls"></div>
+<label>Autorização de trabalho e restrições de elegibilidade<input name="eligibility" placeholder="Informe apenas o que já sabe sobre sua autorização"></label><small>Escolher um destino não declara autorização para trabalhar nele.</small></section>
+<section id="when" class="group"><h3>Disponibilidade e idiomas</h3><input type="hidden" name="availability"><input type="hidden" name="hours"><input type="hidden" name="timezone"><input type="hidden" name="languages"><div id="availabilityControls"></div></section>
+<section id="money" class="group"><h3>Remuneração</h3><fieldset class="pay"><legend>Pretensão salarial mensal</legend>
+<input type="hidden" name="monthly"><input type="hidden" name="usd">
+<div id="salaryControls"></div>
+<small>As faixas são referências pessoais em valores inteiros. O app não escolhe um valor por você nem exclui vagas por salário.</small></fieldset></section>
+<section id="letters" class="group"><h3>Cartas de apresentação</h3>
+<label>Como preparar a carta<select name="letter_mode" onchange="updateLetterMode()"><option value="auto">Personalizar para cada vaga com IA local</option><option value="fixed">Usar minha apresentação fixa</option><option value="off">Não incluir carta</option></select></label>
+<small id="letterHint"></small>
+<label><input type="checkbox" name="english"> Escrever em inglês</label>
+<div id="manualLetter" hidden>
+<button type="button" id="introButton" onclick="generateIntro()">Sugerir apresentação pelo currículo</button>
+<small id="introNote" role="status"></small>
+<label>Apresentação fixa<textarea name="summary"></textarea></label></div>
+<label><input type="checkbox" name="verified"> Conferi os dados do candidato, o PDF e as competências</label></section>
+<section id="more" class="group"><h3>Exclusões e fontes</h3><small>Separe as expressões por vírgula.</small>
+<label>Excluir títulos que contenham<input name="exclude"></label><label>Excluir descrições que contenham<input name="exclude_body" placeholder="Ex. escala 6x1, viagens frequentes"></label>
+<small>Qualquer uma dessas expressões elimina a vaga, mesmo quando aparece em uma frase negativa.</small>
+<label>Empresas Greenhouse · até 12 códigos públicos<input name="boards"></label><label>Empresas Lever · até 12 códigos separados por vírgula<input name="lever" placeholder="empresa, eu:outraempresa"></label><label><input type="checkbox" name="auto"> Atualizar a cada 6 horas com o programa aberto</label>
+</section></div><div class="bar row"><small>Alterações salvas apenas neste computador.</small><button type="submit" class="go push">Salvar perfil</button></div></form></dialog>
+<dialog id="manual"><button style="float:right" onclick="$('manual').close()">Fechar</button><h2>Adicionar vaga</h2><form id="newjob"><input required name="title" placeholder="Cargo"><input required name="company" placeholder="Empresa"><input name="location" placeholder="Local"><input required type="url" name="url" placeholder="https://…"><textarea name="description" placeholder="Cole a descrição da vaga"></textarea><button class="go">Adicionar</button></form></dialog>
+<dialog id="authorization"><h2>Envio automático pelo navegador</h2><pre id="preview"></pre>
+ <p id="resumeNote"></p><label>Currículo para anexar (PDF até 8 MB)<input id="attachment" type="file" accept="application/pdf"></label>
+ <p>A página poderá receber os dados durante o preenchimento. O agente tentará enviar uma vez, com os dados exibidos acima. Confirme que atende aos requisitos da vaga e que o site permite esse uso.</p>
+ <div class="note" hidden id="singleConsent"><pre id="singleWhich"></pre><label><input type="checkbox" id="singleAllow"> Autorizo o envio dos dados protegidos indicados acima para estas vagas.</label></div><button id="approve" class="go">Autorizar e enviar esta candidatura</button> <button id="cancel" onclick="$('authorization').close()">Cancelar</button></dialog>
+<dialog id="otherBox"><button class="push" style="float:right" onclick="$('otherBox').close()">Fechar</button>
+<h2>Sites de vagas</h2>
+<p class="dim">Atualizar vagas consulta Greenhouse e Lever nas empresas do perfil. Somente a Greenhouse permite entrar no lote.</p>
+<div class="pay"><b>Pesquisar no navegador assistido</b>
+<label>Portal <select id="otherPortal"><option value="linkedin">LinkedIn Jobs</option><option value="indeed">Indeed Brasil</option><option value="gupy">Gupy</option><option value="blank">Outra página</option></select></label>
+<label id="portalQuery">Cargo ou palavra-chave<input id="otherQuery" maxlength="150" placeholder="Ex. Desenvolvimento de software"></label>
+<button id="otherStart">Abrir aba</button> <small>Faça login apenas no navegador separado.</small></div>
+<h3>Importar anúncio</h3>
+<p>Informe o link da vaga. Se a candidatura for externa, inclua o destino final em outra linha. Confira se pertencem à mesma vaga.</p>
+<button id="readRoute">Usar percurso da aba</button>
+<label>Links públicos em ordem<textarea id="routeLinks" placeholder="Um endereço HTTPS por linha"></textarea></label>
+<div class="limits"><input id="jobTitle" aria-label="Cargo do anúncio" placeholder="Cargo (opcional)" maxlength="180"><input id="jobCompany" aria-label="Empresa do anúncio" placeholder="Empresa (opcional)" maxlength="120"></div>
+<button class="go" id="importLink">Importar e conferir</button>
+<p id="importNote" role="status"></p>
+<details><summary>O que funciona em cada portal</summary>
+<p>LinkedIn e Indeed permitem registrar o link. Pesquise e conclua candidaturas internas no site. Links sem verificação ficam em Salvas.</p>
+<p>Greenhouse verifica o formulário público. Lever tem consulta por empresa. Em Lever, Gupy e Workday, use a análise para orientar cada etapa e conclua o preenchimento, o anexo e o envio no site.</p>
+<p>FlexJobs, RemoteJobs.io e We Work Remotely estão indisponíveis por restrições de idade.</p></details>
+<h3>Formulário na aba assistida</h3><small>Use somente onde permitido. Confira as respostas antes de compartilhar.</small>
+<div class="row"><button id="otherScan">Analisar campos</button></div>
+<p id="otherNote" role="status"></p><button hidden id="otherMissing">Completar perfil</button><div id="otherChoices"></div>
+<button class="go" hidden id="otherFill">Preencher selecionados</button>
+<small>O site poderá ler o que for preenchido. O envio final, arquivos, declarações e dados protegidos ficam com você neste modo.</small></dialog>
+<dialog id="personalBox"><div class="row"><h2>Dados protegidos</h2><button class="push" onclick="$('personalBox').close()">Fechar</button></div>
+<p>Opcional. Os valores ficam criptografados para esta conta do Windows. Para apagar uma resposta, deixe o campo vazio e salve.</p>
+<form id="privateForm" autocomplete="off">
+<label>CPF<input name="cpf" maxlength="14" inputmode="numeric" placeholder="000.000.000-00"></label>
+<label>Nacionalidade<select name="nationality"></select></label>
+<small>A lista usa as opções dos formulários. Nacionalidade não comprova autorização de trabalho.</small>
+<label>Você possui alguma deficiência ou neurodiversidade?<select name="combined"><option value="">Não informado</option><option value="yes">Sim</option><option value="no">Não</option><option value="unknown">Não sei informar</option><option value="decline">Prefiro não informar</option></select></label>
+<label>Você possui alguma deficiência?<select name="disability"><option value="">Não informado</option><option value="yes">Sim</option><option value="no">Não</option><option value="unknown">Não sei informar</option><option value="decline">Prefiro não informar</option></select></label>
+<small>São perguntas distintas. Se o formulário não aceitar sua opção, o app vai sinalizar.</small><br>
+<button class="go">Salvar dados protegidos</button></form></dialog>
+<dialog id="questions"><button style="float:right" onclick="$('questions').close()">Fechar</button><h2 id="scope"></h2>
+<p>Respostas valem para a mesma pergunta da empresa. Declarações de conflito são específicas de cada vaga. Em “Já respondidas”, edite uma resposta para esta empresa sem mudar seu perfil. Confira se a resposta vale para todos os cargos indicados. Campos incompatíveis precisam de revisão no site. Use Ctrl para selecionar várias opções.</p>
+<form id="responses"><div style="position:sticky;top:0;background:white;padding:8px"><input id="filterQ" placeholder="Filtrar por empresa ou pergunta" oninput="filterQuestions()"><div class="row"><select id="questionStatus" onchange="filterQuestions()"><option value="pending">Falta responder</option><option value="duration">Tempo de experiência</option><option value="personal">Dados pessoais</option><option value="checks">Caixas de seleção</option><option value="answered">Já respondidas</option><option value="manual">Preencher no site</option><option value="all">Todas</option></select><button class="go">Salvar respostas</button></div><small id="questionCount" role="status"></small></div><div id="questionList"></div></form></dialog>
+<dialog id="batchModal"><h2>Revisar candidaturas</h2><pre id="batchInfo"></pre><pre id="progress"></pre><div class="note" hidden id="multiConsent"><pre id="multiWhich"></pre><label><input type="checkbox" id="multiAllow"> Autorizo o envio dos dados protegidos indicados acima para estas vagas.</label></div><button id="goBatch" class="go">Autorizar e enviar todas as listadas</button><button id="finishBatch" onclick="if($('goBatch').disabled)batchStop=true;else $('batchModal').close()">Fechar</button></dialog>
+<script>
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),date=t=>new Date(t*1000).toLocaleString('pt-BR')
+let d,tab=0,id,q='',visible=[]
+async function api(path,body){
+ let r=await fetch('/'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':body instanceof File?'application/pdf':'application/json'},body:body instanceof File?body:JSON.stringify(body)})
+ if(!r.ok){let e=await r.json().catch(()=>({}));throw Error(typeof e.detail==='string'?e.detail:'Confira os dados e tente novamente.')}return r.json()
+}
+window.onunhandledrejection=e=>alert(e.reason.message)
+const groups=['Para revisar','Salvas','Pendências','Enviadas','Abertas']
+function belong(j,n){return [j.available&&j.status==='Nova'&&!j.reasons.length,['Salva','Revisada'].includes(j.status),['CAPTCHA','Login','Completar no navegador','Conferir envio','Em processamento'].includes(j.status),['Enviada','Entrevista','Recusada'].includes(j.status),j.available][n]}
+async function load(){
+ d=await api('data');overview()
+ $('msg').textContent=d.p.verified?'':'Abra Meu perfil para revisar o currículo, preencher preferências e confirmar os dados. Depois responda às perguntas das vagas.'
+ $('info').textContent=(d.browser?'Automação com '+d.browser:'Somente abertura manual')+' · Greenhouse e Lever · '+d.jobs.length+' vagas no histórico · '+(d.last?'Busca em '+date(d.last):'Atualize para buscar vagas públicas')
+ $('health').textContent=Object.entries(d.health).map(([k,v])=>k+' · '+v).join('   |   ')
+ tabs();await render()
+}
+function tabs(){
+ $('tabs').innerHTML=groups.map((g,n)=>'<button class="'+(tab===n?'on':'')+'" onclick="tab='+n+';q=\'\';tabs();render()">'+g+' '+d.jobs.filter(j=>belong(j,n)).length+'</button>').join('')+'<input type="search" id="q" placeholder="Filtrar nesta aba" oninput="q=this.value;render()">'
+ $('q').value=q
+}
+async function render(){
+ visible=d.jobs.filter(j=>belong(j,tab)&&[j.title,j.company,j.location,j.status,j.destination,...j.origins.map(o=>o.portal)].join(' ').toLowerCase().includes(q.toLowerCase()))
+ $('list').innerHTML=visible.map(j=>'<button id="b'+j.id+'" onclick="show('+j.id+')"><i>'+(j.gap?'Requisito não atendido':j.score+'/100')+'</i><span class="tag">'+esc(j.company)+'</span><b>'+esc(j.title)+'</b><small>'+esc(j.location)+' · '+esc(j.destination)+' · '+j.status+(j.active?'':' · fora da fonte')+'</small></button>').join('')||'Nenhuma vaga nesta seleção.'
+ return show((visible.find(j=>j.id===id)||visible[0])?.id)
+}
+async function show(n){
+ $('b'+id)?.classList.remove('active'); id=n;$('view').innerHTML=''
+ if(!n){$('view').textContent='Escolha outra aba ou ajuste os filtros em Meu perfil.';return}
+ $('b'+n).classList.add('active')
+ let j=visible.find(j=>j.id===n),a=await api('job/'+n);if(id!==n)return
+ j.letterPreview=a
+ $('view').scrollTop=0
+ $('view').innerHTML=`<span class="tag">${esc(j.company)} · ${j.status}</span><h2>${esc(j.title)}</h2><p class="dim">${esc(j.location)} · ${esc(j.modality)} · ${esc(new URL(j.url).hostname)}</p>
+ ${j.stage?'<p class="note">'+esc(j.stage)+'</p>':''}
+ <p><b>Destino</b> · ${esc(j.destination)}</p>
+ <details><summary>Origens e destino · ${j.origins.length}</summary>${j.origins.map(o=>'<p><b>'+esc(o.portal)+'</b><br>'+esc(o.url)+'</p>').join('')}</details>
+ ${j.locked?'<p class="note">Envio bloqueado. Confira o histórico e o comprovante.</p>':ready(j)?'<p class="tag">Pronta para autorização</p>':''}
+ ${!j.key.startsWith('gh:')?'<p class="note">'+esc(j.blocks[0])+'</p>':''}
+ ${!j.locked&&j.active&&!j.key.startsWith('gh:')&&!j.key.startsWith('manual:')?'<button onclick="resumePortal('+n+')">Continuar na aba assistida</button>':''}
+ ${a.prior_notes.map(t=>'<p>Nota da origem · '+esc(t)+'</p>').join('')}
+ <p>${esc([...j.reasons,...j.unknown].join(' · '))}</p>
+ ${j.gap?'<p class="note"><b>Requisito não atendido</b><br>'+esc(j.gap)+'</p>':'<p><b>Afinidade '+j.score+'/100</b> · '+esc([...j.roles,...j.hits].join(', ')||'Sem correspondência confirmada')+'</p>'}
+ <small>Afinidade considera o título e as competências. Confira os requisitos de cada vaga.</small>
+ ${j.gap?'':'<p class="tag">'+(j.semantic==null?'':'IA local · similaridade '+j.semantic+' / 100')+'</p>'}
+ ${j.key.startsWith('gh:')&&!j.locked?inlineQuestions(j):''}
+ <details><summary>Dados disponíveis no perfil · ${j.resolved.length+Number(!!d.p.phone)+Number(!!d.p.email)}</summary>
+ <p><b>E-mail</b> · ${esc(d.p.email||'Não informado')}<br><b>Telefone</b> · ${esc(d.p.phone||'Não informado')}</p>
+ ${j.resolved.map(x=>'<p><small>'+esc(x.label)+' · '+(responseSources[x.source]||'Salva')+'</small><br>'+esc(x.value)+(x.automatic?'':' · conferir no site')+'</p>').join('')}
+ <button onclick="openProfile()">Editar contato</button></details>
+ <button ${j.key.startsWith('gh:')?'':'hidden'} onclick="questions(d.jobs.find(x=>x.id===${j.id}))">Responder perguntas desta vaga</button>
+ <details><summary>Descrição da vaga</summary><pre>${esc(a.description||'Sem descrição')}</pre></details>
+ ${a.draft?'<details open><summary>Carta de apresentação</summary><small>'+esc(letterNotice(a))+'</small><textarea id="draft" readonly>'+esc(a.draft)+'</textarea><button onclick="copyDraft(this)">Copiar carta</button> <a href="/letter/'+n+'">Baixar PDF</a></details>':'<p class="dim">'+esc(letterNotice(a))+'</p>'}
+ <div class="row">${!j.locked&&j.available&&!['Enviada','Entrevista','Recusada'].includes(j.status)?'<a class="go" target="_blank" rel="noopener noreferrer" href="'+esc(j.url)+'">Abrir candidatura ↗</a>':'<b>Confira o histórico antes de prosseguir.</b>'}<button onclick="saveJob('Salva')" ${j.status!=='Nova'?'hidden':''}>Salvar vaga</button></div>
+ <button style="margin-top:10px" class="go" id="fill" onclick="fill()" ${!j.locked&&!j.gap&&d.browser&&d.p.verified&&j.available&&j.key.startsWith('gh:')&&['Nova','Salva','Login','CAPTCHA','Revisada'].includes(j.status)?'':'hidden'}>Preencher no ${esc(d.browser)}</button>
+ <button style="margin-top:10px" id="send" onclick="authorize()" ${!j.locked&&!j.gap&&d.browser&&d.p.verified&&j.available&&j.key.startsWith('gh:')&&['Nova','Salva','Login','CAPTCHA','Revisada','Completar no navegador'].includes(j.status)?'':'hidden'}>Autorizar envio automático</button>
+ <p class="dim">Use apenas onde a automação for permitida. Se precisar de login, CAPTCHA ou respostas adicionais, confira a janela do navegador. Em caso de dúvida sobre o envio, verifique o comprovante antes de tentar novamente.</p>
+ <textarea id="notes" placeholder="Anotações e próximo contato">${esc(a.notes)}</textarea>
+ <div class="row"><select id="status">${d.states.map(s=>'<option '+(s===j.status?'selected':'')+'>'+s+'</option>').join('')}</select><button onclick="saveJob($('status').value)">Registrar</button>
+ <button onclick="saveJob('CAPTCHA')" ${['Nova','Salva','Revisada','Login'].includes(j.status)?'':'hidden'}>Pausar por CAPTCHA</button></div>
+ <small>${a.history.map(([s,t])=>date(t)+' · '+s).join('<br>')}</small>`
+}
+function authorize(){
+ const j=visible.find(x=>x.id===id),p=d.p
+ if(!p.surname.trim()||!p.email.includes('@'))return alert('Preencha sobrenome e e-mail em Meu perfil.')
+ const fields={first_name:p.name.trim().split(/\s+/)[0],last_name:p.surname,email:p.email,phone:p.phone}
+ $('preview').textContent=[d.browser,j.company,j.title,j.url,'',...Object.values(fields)].join('\n')
+ for(const [key,value] of Object.entries(j.extra)){
+  fields[key]=value
+  $('preview').textContent+='\n'+j.labels[key]+' — '+value
+ }
+ const letter=j.letterPreview
+ if(j.cover_required&&!letter.draft)return alert('A empresa exige uma carta. Confira Meu perfil → Cartas.')
+ $('preview').textContent+='\n\n'+letterNotice(letter)
+ if(letter.cover&&letter.draft){
+  fields[letter.cover]=letter.draft
+  $('preview').textContent+='\n\n'+letter.draft
+ }
+ privateConsent('single',[j])
+ const modal=$('authorization'),b=$('approve')
+ modal.oncancel=e=>{if(b.disabled)e.preventDefault()}
+ b.onclick=async()=>{
+  const file=$('attachment').files[0]
+  if((!file&&!d.pdf)||file?.size>8000000)return alert('Selecione o PDF que deseja enviar.')
+  b.disabled=$('cancel').disabled=true;b.textContent='Processando no navegador…'
+  try{
+   const pdf=file?await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=()=>reject(Error('Falha na leitura do arquivo'));r.readAsDataURL(file)}):''
+   const result=await api('submit/'+j.id,{url:j.url,fields,pdf,protected_version:personalVersion('single',j),digest:file?'':d.pdf.hash,confirm:true})
+   modal.close()
+   alert(result==='Enviada'?'O site confirmou a candidatura.':result==='Conferir envio'?'Não foi possível confirmar. Confira o navegador e o e-mail. Não reenvie sem conferir.':result+' — confira a janela do navegador para continuar.')
+   await load()
+  }finally{b.disabled=$('cancel').disabled=false;b.textContent='Autorizar e enviar esta candidatura'}
+ }
+ modal.showModal()
+}
+async function fill(){
+ const j=visible.find(x=>x.id===id),b=$('fill')
+ if(!confirm('Use apenas se o site permitir preenchimento assistido. Estes dados podem ficar visíveis ao site imediatamente.\n\n'+j.url+'\n'+[d.p.name.trim().split(/\s+/)[0],d.p.surname,d.p.email,d.p.phone].join(' ')+'\n\nAbrir no navegador e preencher os campos vazios?'))return
+ b.disabled=true
+ try{let result=await api('assist/'+j.id,{});alert(result);if(['Login','CAPTCHA'].includes(result))await load()}finally{b.disabled=false}
+}
+async function saveJob(status){
+ if(status==='Enviada'&&!confirm('Você já enviou esta candidatura no site? Isso apenas registra o envio.'))return
+ await api('job/'+id,{status,notes:$('notes').value});await load()
+}
+async function copyDraft(b){await navigator.clipboard.writeText($('draft').value);b.textContent='Copiada'}
+async function sync(){
+ $('sync').disabled=true;$('sync').textContent='Buscando…'
+ try{await api('refresh',{});await load()}finally{$('sync').disabled=false;$('sync').textContent='Atualizar vagas'}
+}
+function openProfile(){
+ $('cv').textContent=d.cv||'Sem PDF importado'
+ for(let [k,v] of Object.entries(d.p)){let el=$('prefs').elements[k];el[typeof v==='boolean'?'checked':'value']=v}
+ const candidate=d.cv.split('\n').slice(0,8).map(l=>l.split('|')[0].trim()).find(t=>/^[\p{L} .'-]+,\s*[A-Z]{2},\s*[\p{L} .'-]+$/u.test(t))
+ const home=$('homeSuggestion')
+ home.hidden=!candidate||!!d.p.residence
+ home.textContent=candidate?'Usar cidade do currículo · '+candidate:''
+ home.onclick=()=>{$('prefs').elements.residence.value=candidate;home.hidden=true}
+ setupPreferences();setupCommon();updateEmployment();setupRoles();setupAvailability();updateLetterMode()
+ setupLocations().catch(()=>{$('locationControls').textContent='Não foi possível carregar os locais. Reabra o perfil para tentar novamente.'})
+ if(!$('profile').open)$('profile').showModal()
+ $('profileBody').scrollTop=0;highlightProfile()
+}
+async function upload(){
+ let f=$('file').files[0];if(!f||!confirm('Substituir currículo, dados pessoais e respostas?'))return
+ await api('cv',f);await load();openProfile()
+}
+$('prefs').onsubmit=async e=>{
+ e.preventDefault();let p={}
+ p=profileValues()
+ const save=e.target.querySelector('button[type=submit]');save.disabled=true;save.textContent='Salvando e atualizando vagas…'
+ try{await api('profile',p);$('profile').close();await load();if(d.ai)await analyze()}
+ finally{save.disabled=false;save.textContent='Salvar perfil'}
+}
+$('newjob').onsubmit=async e=>{
+ e.preventDefault();await api('manual',Object.fromEntries(new FormData(e.target)));e.target.reset();$('manual').close();tab=4;q='';await load()
+}
+setInterval(async()=>{
+ if(!d||document.querySelector('.answerRow[data-dirty]')||document.querySelector('dialog[open]')||$('notes')?.value!==$('notes')?.defaultValue)return
+ if(await api('last')>d.last)await load()
+},60000)
+</script><script src='/ui/availability.js'></script><script src='/ui/roles.js'></script><script src='/ui/locations.js'></script><script src='/preferences.js'></script><script src='/ui/other.js'></script><script src='/ui/common.js'></script><script src='/ui/personal.js'></script><script src='/ui/responses.js'></script><script src='/panel.js'></script><script>load()</script></html>
