@@ -308,3 +308,12 @@ dialog .checkLine input{margin-top:3px}
   #profile .top,#profile .bar{padding:5px 14px}
   #profile .top nav{margin:0}
 }
+
+#batch,#goBatch{background:#087249;border-color:#087249;color:white;gap:7px}
+#batch:hover,#goBatch:enabled:hover{background:#055b39}
+#batchIssues{max-height:32vh;overflow:auto}
+#batchIssues>div{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}
+#batchIssues button{margin-top:6px}
+#batchModal #batchResult{font-weight:600;color:#075b40;overflow-wrap:anywhere}
+#batchModal #progress{max-height:36vh;overflow:auto}
+#batchModal #batchInfo{max-height:32vh;overflow:auto}

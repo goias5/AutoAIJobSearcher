@@ -32,7 +32,7 @@
 </svg>
  <div class="intro"><h1>My jobs</h1><p id="message"></p>
  <div class="row"><button class="go" id="sync" onclick="sync()"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6M5 9a8 8 0 0 1 15 1M4 14a8 8 0 0 0 15 1"/></svg><span>Refresh jobs</span></button>
- <button id="batch" onclick="reviewBatch()">Review batch</button>
+ <button id="batch" onclick="reviewBatch()"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="white" opacity=".22"/><path fill="white" d="M9 6.8Q9 6 10 6.5L18 11.5Q19 12 18 12.5L10 17.5Q9 18 9 17Z"/></svg>Auto-apply <span id="batchCount"></span></button>
  <button id="rank" hidden onclick="analyze()" title="Compares the resume with job descriptions to reorder the list">Reorder with local AI</button></div></div>
  </section>
  <div id="msg" role="status" hidden>Review your resume and preferences before applying. <button onclick="openProfile()">Review profile</button></div>
@@ -57,7 +57,6 @@
 <div class="top"><div class="row"><h2 id="profileTitle">My profile</h2><button type="button" class="push" onclick="$('profile').close()">Close</button></div><nav aria-label="Profile sections"><button type="button" data-dest="personal" onclick="goProfile(this)">Resume</button><button type="button" data-dest="commonSection" onclick="goProfile(this)">Answers</button><button type="button" data-dest="employmentSection"  onclick="goProfile(this)">Employment</button><button type="button" data-dest="career"  onclick="goProfile(this)">Roles</button><button type="button" data-dest="where" onclick="goProfile(this)">Locations</button><button type="button" data-dest="when" onclick="goProfile(this)">Availability</button><button type="button" data-dest="money" onclick="goProfile(this)">Salary</button><button type="button" data-dest="letters" onclick="goProfile(this)">Cover letters</button><button type="button" data-dest="more" onclick="goProfile(this)">Filters</button></nav></div>
 <form id="prefs"><div id="profileBody">
 <section id="personal" class="group">
-<button type="button" onclick="reviewBatch()">Candidatar em lote</button>
 <div class="row"><button type="button" onclick="openPersonal()">CPF, nationality, and disability or neurodivergence</button></div>
 <small>Save protected data and answers separately.</small><br>
 <div class="row"><h3 id="pdfstate"></h3><a id="download" class="push" href="/resume">Download saved PDF</a></div>
@@ -158,7 +157,18 @@
 <dialog id="questions"><button style="float:right" onclick="$('questions').close()">Close</button><h2 id="scope"></h2>
 <p>Answers apply when the same company asks the same question. Conflict-of-interest declarations are job-specific. Under “Answered,” you can edit an answer for that company without changing your profile. Check that it applies to every listed role. Review unsupported fields on the company site. Hold Ctrl to select multiple options.</p>
 <form id="responses"><div style="position:sticky;top:0;background:white;padding:8px"><input id="filterQ" placeholder="Filter by company or question" oninput="filterQuestions()"><div class="row"><select id="questionStatus" onchange="filterQuestions()"><option value="pending">Unanswered</option><option value="duration">Length of experience</option><option value="personal">Personal data</option><option value="checks">Checkboxes</option><option value="answered">Answered</option><option value="manual">Complete on site</option><option value="all">All</option></select><button class="go">Save answers</button></div><small id="questionCount" role="status"></small></div><div id="questionList"></div></form></dialog>
-<dialog id="batchModal"><h2>Candidaturas em lote</h2><pre id="batchInfo"></pre><p id="batchResult" role="status" hidden></p><pre id="progress"></pre><div class="note" hidden id="multiConsent"><pre id="multiWhich"></pre><label><input type="checkbox" id="multiAllow"> I authorize sharing the protected data listed above for these jobs.</label></div><div id="batchConsent" hidden><label class="checkLine"><input type="checkbox" id="batchAllow"> Autorizo o envio do meu currículo e das respostas exibidas às empresas deste lote. Posso interromper os próximos envios.</label></div><button id="goBatch" class="go">Enviar candidaturas</button><button id="finishBatch" onclick="if($('batchAllow').disabled)batchStop=true;else $('batchModal').close()">Close</button></dialog>
+<dialog id="batchModal" aria-labelledby="batchTitle">
+<h2 id="batchTitle">Auto-apply</h2>
+<div id="batchReview">
+<p id="batchSummary" role="status"></p>
+<div id="batchIssues"></div>
+<pre id="batchInfo"></pre>
+<div class="note" hidden id="multiConsent"><pre id="multiWhich"></pre><label><input type="checkbox" id="multiAllow"> I authorize sharing the protected data listed above for these jobs.</label></div>
+<div id="batchConsent" hidden><label class="checkLine"><input type="checkbox" id="batchAllow"> I authorize automatic submission of my saved resume and the answers shown to all listed recipients where automation is permitted.</label></div>
+</div>
+<p id="batchResult" role="status" hidden></p>
+<div class="row"><button id="goBatch" class="go" hidden>Start applications</button><button id="finishBatch">Close</button></div>
+<pre id="progress"></pre></dialog>
 <script>
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),date=t=>new Date(t*1000).toLocaleString('en-US')
 let d,tab=0,id,q='',visible=[]
@@ -168,7 +178,7 @@ async function api(path,body){
 }
 window.onunhandledrejection=e=>alert(e.reason.message)
 const groups=['To review','Saved','Action needed','Submitted','Open']
-function belong(j,n){return [j.available&&j.status==='Nova'&&!j.reasons.length,['Salva','Revisada'].includes(j.status),['CAPTCHA','Login','Completar no navegador','Conferir envio','Em processamento'].includes(j.status),['Enviada','Entrevista','Recusada'].includes(j.status),j.available][n]}
+function belong(j,n){return [j.available&&j.status==='Nova'&&!j.reasons.length,['Salva','Revisada'].includes(j.status),['CAPTCHA','Login','Completar no navegador','Conferir envio','Em processamento'].includes(j.status)||needsReview(j),['Enviada','Entrevista','Recusada'].includes(j.status),j.available][n]}
 async function load(){
  d=await api('data');overview()
  $('msg').hidden=d.p.verified||!d.jobs.length
@@ -186,10 +196,11 @@ function tabs(){
 }
 async function render(){
  visible=d.jobs.filter(j=>belong(j,tab)&&[j.title,j.company,j.location,j.status,uiLabel(j.status),j.destination,uiLabel(j.destination),...j.origins.map(o=>o.portal)].join(' ').toLowerCase().includes(q.toLowerCase()))
+ $('batchCount').textContent='('+visible.filter(ready).length+')'
  $('empty').hidden=!!visible.length
  $('split').hidden=!visible.length
  if(!visible.length)showEmpty()
- $('list').innerHTML=visible.map(j=>'<button id="b'+j.id+'" onclick="show('+j.id+',true)">'+(j.gap?'<i>Requirement not met</i>':'')+'<span class="tag">'+esc(j.company)+'</span><b>'+esc(j.title)+'</b><small>'+esc(uiLabel(j.location))+' · '+esc(uiLabel(j.destination))+' · '+esc(uiLabel(j.status))+(j.active?'':' · no longer listed')+'</small></button>').join('')
+ $('list').innerHTML=visible.map(j=>'<button id="b'+j.id+'" onclick="show('+j.id+',true)">'+(j.gap?'<i>Requirement not met</i>':'')+'<span class="tag">'+esc(j.company)+'</span><b>'+esc(j.title)+'</b><small>'+esc(uiLabel(j.location))+' · '+esc(uiLabel(j.destination))+' · '+esc(uiLabel(j.status))+(needsReview(j)?' · Action needed':ready(j)?' · Ready':'')+(j.active?'':' · no longer listed')+'</small></button>').join('')
  return show((visible.find(j=>j.id===id)||visible[0])?.id)
 }
 async function show(n,clicked=false){
@@ -200,22 +211,24 @@ async function show(n,clicked=false){
  $('view').scrollTop=0
  if(clicked&&matchMedia('(max-width:780px)').matches)$('view').scrollIntoView({block:'start'})
  $('view').innerHTML=`<span class="tag">${esc(j.company)} · ${esc(uiLabel(j.status))}</span><h2>${esc(j.title)}</h2><p class="dim">${esc(uiLabel(j.location))} · ${esc(j.modality.split(' / ').map(uiLabel).join(' / '))} · ${esc(new URL(j.url).hostname)}</p>
+ ${batchNotice(j)}
  ${j.gap?'<p class="note"><b>Requirement not met</b><br>'+esc(j.gap)+'</p>':''}
  ${j.key.startsWith('gh:')&&!j.locked&&!j.gap?inlineQuestions(j):''}
  ${j.stage?'<p class="note">'+esc(uiLabel(j.stage))+'</p>':''}
  <p><b>Destination</b> · <a target="_blank" rel="noopener noreferrer" href="${esc(j.url)}">${esc(uiLabel(j.destination))}</a></p>
  <details><summary>Sources and destination · ${j.origins.length}</summary>${j.origins.map(o=>'<p><b>'+esc(uiLabel(o.portal))+'</b><br>'+esc(o.url)+'</p>').join('')}</details>
  ${j.locked?'<p class="note">Submission blocked. Check the history and receipt.</p>':ready(j)?'<p class="tag">Ready for authorization</p>':''}
- ${!j.key.startsWith('gh:')?'<p class="note">'+esc(j.blocks[0])+'</p>':''}
+
  ${!j.locked&&j.active&&!j.key.startsWith('gh:')&&!j.key.startsWith('manual:')?'<button onclick="resumePortal('+n+')">Continue in the assistant browser</button>':''}
  ${a.prior_notes.map(t=>'<p>Source note · '+esc(t)+'</p>').join('')}
- ${j.reasons.length||j.unknown.length?'<p>'+esc([...j.reasons,...j.unknown].map(uiLabel).join(' · '))+'</p>':''}
+
  ${!j.gap&&(j.roles.length||j.hits.length)?'<details><summary>Why this job appeared</summary><p>Profile matches: '+esc([...j.roles.map(uiLabel),...j.hits].join(', '))+'</p></details>':''}
  <details><summary>Job description</summary><pre>${esc(a.description||'No description')}</pre></details>
  ${a.cover&&a.draft?'<details><summary>Carta de apresentação</summary><small>'+esc(letterNotice(a))+'</small><textarea id="draft" readonly>'+esc(a.draft)+'</textarea><button onclick="copyDraft(this)">Copiar carta</button> <a href="/letter/'+n+'">Baixar PDF</a></details>':''}
+ <h3>Manual tracking</h3><small>Saving a status or notes does not submit an application. Mark CAPTCHA only if the site asks for verification. Complete it in the browser.</small>
  <textarea aria-label="Notes and next follow-up" id="notes" placeholder="Notes and next follow-up">${esc(a.notes)}</textarea>
- <div class="row"><select id="status" aria-label="Application status">${d.states.map(s=>'<option value="'+esc(s)+'" '+(s===j.status?'selected':'')+'>'+esc(uiLabel(s))+'</option>').join('')}</select><button onclick="saveJob($('status').value)">Record</button>
- <button onclick="saveJob('CAPTCHA')" ${['Nova','Salva','Revisada','Login'].includes(j.status)?'':'hidden'}>Pause for CAPTCHA</button></div>
+ <div class="row"><label for="status">Status</label><select id="status" aria-label="Application status">${d.states.map(s=>'<option value="'+esc(s)+'" '+(s===j.status?'selected':'')+'>'+esc(uiLabel(s))+'</option>').join('')}</select><button onclick="saveJob($('status').value)">Save status and notes</button>
+ <button onclick="saveJob('CAPTCHA')" ${['Nova','Salva','Revisada','Login'].includes(j.status)?'':'hidden'}>Mark CAPTCHA required</button></div>
  <small>${a.history.map(([s,t])=>date(t)+' · '+esc(uiLabel(s))).join('<br>')}</small>`
 }
 async function saveJob(status){

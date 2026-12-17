@@ -51,6 +51,12 @@ def test_panel_import_and_continue(tmp_path,monkeypatch):
             expect(page.locator('#view')).to_contain_text('LinkedIn Jobs')
             expect(page.locator('#list button')).to_have_count(2)
             expect(page.locator('#batch')).to_contain_text('(2)')
+            page.locator('#q').fill('Indeed')
+            expect(page.locator('#batch')).to_contain_text('(1)')
+            page.locator('#batch').click()
+            expect(page.locator('#batchInfo')).not_to_contain_text(GH[:-1]+'2')
+            page.locator('#finishBatch').click()
+            page.locator('#q').fill('')
             calls=[]
             def intercept(route):
                 calls.append(route.request.url)
@@ -64,8 +70,33 @@ def test_panel_import_and_continue(tmp_path,monkeypatch):
             page.locator('#batchAllow').check()
             page.locator('#goBatch').click()
             expect(page.locator('#progress')).to_contain_text('Verify submission')
-            expect(page.locator('#batchResult')).to_have_text('Envios confirmados: 0 de 2')
-            assert len(set(calls))==2 and not errors
+            expect(page.locator('#batchResult')).to_have_text('Confirmed applications: 0 of 2')
+            assert [url.split('/')[-1] for url in calls]==[node.get_attribute('id')[1:] for node in page.locator('#list button').all()]
+            page.locator('#finishBatch').click()
+            with main.db() as c:
+                main.put(c,'profile',dict(main.profile(c),contracts='clt'))
+            page.reload()
+            expect(page.locator('#batch')).to_contain_text('(0)')
+            expect(page.locator('#tabs')).to_contain_text('Action needed 2')
+            page.locator('#batch').click()
+            expect(page.locator('#batchIssues')).to_contain_text('Verify the contract type')
+            expect(page.locator('#goBatch')).to_be_hidden()
+            options=page.locator('#batchIssues input')
+            options.first.check()
+            page.locator('#batchAllow').check()
+            options.last.check()
+            expect(page.locator('#batchAllow')).not_to_be_checked()
+            page.locator('#batchAllow').check()
+            page.unroute('**/submit/*')
+            pending=[]
+            page.route('**/submit/*',lambda route:pending.append(route))
+            page.locator('#goBatch').click()
+            expect(page.locator('#batchResult')).to_contain_text('Applying · 1 / 2 · Teste')
+            page.locator('#finishBatch').click()
+            assert pending[0].request.post_data_json['accepted_contract_review']
+            pending[0].fulfill(json='Enviada')
+            expect(page.locator('#batchResult')).to_contain_text('Stopped with 1 remaining')
+            assert len(pending)==1 and not errors
             b.close()
     finally:
         server.should_exit=True

@@ -89,7 +89,7 @@ def test_browser(tmp_path,monkeypatch):
             page.get_by_text('View notes from the previous field',exact=True).click()
             assert page.locator('#previousAiNotes').inner_text()=='SQL, Docker'
             page.locator('#profile').get_by_role('button',name='Close',exact=True).click()
-            page.get_by_text('Pause for CAPTCHA').click()
+            page.get_by_text('Mark CAPTCHA required').click()
             page.get_by_text('Action needed 1').click()
             page.locator('#b1').wait_for()
             assert not errors

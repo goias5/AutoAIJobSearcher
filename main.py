@@ -268,6 +268,13 @@ def panel_script():return Response((ROOT/'panel.js').read_text('utf8'),media_typ
 def last():
     with db() as c: return get(c,'last',0)
 
+def contract_review(job, profile, match):
+    # Only a missing contract type can be accepted for a single listing.
+    if match['unknown'] != ['Confirmar tipo de contrato']:
+        return ''
+    snapshot=json.dumps([job,profile['contracts']],sort_keys=True)
+    return hashlib.sha256(snapshot.encode()).hexdigest()
+
 @app.get('/data')
 def data():
     with db() as c:
@@ -296,6 +303,8 @@ def data():
                 valid=bool(r['active'] and board in lever_boards(p) and time.time()-r['seen']<86400
                            and screening.opportunity(j) and not m['reasons'] and j.get('published'))
             if not valid and r['status']=='Nova':continue
+            if provider=='gh':
+                j['contract_review']=contract_review(j,p,m)
             j['origins']=routing.describe(c,r['id'])
             j['stage']=get(c,'stage:'+str(r['id']),'')
             j['destination']=routing.LABELS.get(provider,'Application destination to verify' if provider=='lead' else 'Conferir no site')
@@ -308,6 +317,8 @@ def data():
             j['semantic']=ranks.get(j['key'])
             j['resolved']=[]
             j['blocks'],j['extra']=screening.plan(j,p,f,answers,bool(doc),j['resolved'])
+            if provider=='gh' and not assist.permitted(j['url']):
+                j['blocks'].append('Open the destination and apply manually. This address does not support automatic submission.')
             if provider!='gh':
                 j['blocks']=['Check the requirements and complete and submit the application on the site. Batch submission is unavailable.']
             if j['locked']:
@@ -649,6 +660,7 @@ class Authorization(BaseModel):
     pdf:str=Field(default='',max_length=11000000)
     digest:str=''
     batch:bool=False
+    accepted_contract_review:str=''
     confirm:bool=False
     protected_version:str=''
 
@@ -695,7 +707,11 @@ def submit(i:int,a:Authorization):
         if c.execute('select 1 from documents').fetchone():add_resume_evidence(p,get(c,'cv',''))
         reasons,extra=screening.plan(listing,p,fresh,get(c,'answers',{}),bool(a.digest))
         match=assess(listing,p)
-        if a.batch and (reasons or match['reasons'] or match['unknown'] or j['status'] not in ('Nova','Salva','Revisada')):
+        if a.batch and match['unknown']:
+            review=contract_review(listing,p,match)
+            if not review or a.accepted_contract_review!=review:
+                raise HTTPException(409,'Review the job preferences again before submitting.')
+        if a.batch and (reasons or match['reasons'] or j['status'] not in ('Nova','Salva','Revisada')):
             raise HTTPException(409,'Check the requirements before submitting.')
         fields.update(extra)
         field=known.get('cover')

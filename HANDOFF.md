@@ -1,5 +1,11 @@
 # Passagem de contexto · 16/12/2026
 
+## Auto-apply no painel · 17/12/2026
+
+`index.html`, `panel.js` e `profile.css` concentram o lote na lista filtrada. Action needed inclui bloqueios e preferências incertas. A prévia exibe exclusões por vaga e separa autorização de dados protegidos. A fila mostra posição, empresa, cargo e resultado. O acompanhamento manual explica status, notas e CAPTCHA. `main.py` revalida o aceite individual de tipo de contrato ausente para o anúncio e filtro atuais. Outras incertezas continuam bloqueando. A busca agendada não envia.
+
+`test_app.py`, `test_portal_panel.py` e `test_screening.py` cobrem os controles, filtro, ordem, interrupção e aceite. Suíte completa com 131 testes aprovados em 59,31 s e um aviso do Starlette/TestClient. SQLite temporário e envios simulados. Sem validação com login ou envio real. A instância na porta 8765 foi preservada. Reinicie após terminar as operações para carregar o servidor atualizado. Veja README e ROADMAP.
+
 ## Campo de localização Greenhouse
 
 `profile_answers.py` inclui o campo nativo `location` no plano usando a residência do perfil. `submission.py` e `firefox_agent.py` reconhecem o controle `candidate-location`, conferem a opção selecionada e interrompem o envio quando a correspondência não é única. A pergunta genérica sobre conhecer alguém recebe a resposta negativa automaticamente. `index.html` remove os quatro atalhos por vaga. O endereço do destino continua acessível e o lote continua disponível pelo painel e pelo perfil.

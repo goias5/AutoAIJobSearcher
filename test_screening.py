@@ -32,3 +32,27 @@ def test_batch(client,monkeypatch):
     monkeypatch.setattr(main.submission,'run',lambda *args:'Enviada')
     assert client.post('/submit/1',json=payload).json()=='Enviada'
     assert client.post('/submit/1',json=payload).status_code==409
+
+
+def test_contract_exception_is_specific_to_job_and_preferences(client,monkeypatch):
+    form=dict(checked=time.time(),resume=True,questions=[])
+    profile=dict(boards='test',verified=True,name='Ana',surname='Teste',phone='123',email=fields['email'],contracts='clt')
+    with main.db() as c:
+        main.put(c,'profile',profile)
+        main.store_pdf(c,document())
+        main.add(c,J)
+        main.put(c,'forms',{J['key']:form})
+    monkeypatch.setattr(screening,'inspect',lambda j:form)
+    monkeypatch.setattr(main.submission,'run',lambda *args:'Enviada')
+    data=client.get('/data').json()
+    review=data['jobs'][0]['contract_review']
+    assert review and review!=main.contract_review(dict(J,title='Other'),profile,dict(unknown=['Confirmar tipo de contrato']))
+    payload=dict(batch=True,confirm=True,digest=data['pdf']['hash'],url=J['url'],fields=dict(fields,phone='123'))
+    assert client.post('/submit/1',json=payload).status_code==409
+    payload['accepted_contract_review']=review
+    with main.db() as c:
+        main.put(c,'profile',dict(profile,contracts='pj'))
+    assert client.post('/submit/1',json=payload).status_code==409
+    with main.db() as c:
+        main.put(c,'profile',profile)
+    assert client.post('/submit/1',json=payload).json()=='Enviada'
