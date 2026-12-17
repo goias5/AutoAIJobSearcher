@@ -2,6 +2,7 @@ import time,pytest,json
 import main,personal,screening
 from test_app import client,J
 from test_profile_answers import profile,question
+from test_responsive import local_panel
 from test_submit import document,fields
 
 def test_duration():
@@ -52,3 +53,45 @@ def test_protected_answers(client,monkeypatch):
     assert calls[0]['question_21']=='123.456.789-09'
     assert client.post('/personal/save',json={'version':out['protectedVersion']}).is_success
     assert not client.post('/personal/read').json()['values']
+
+def test_one_inclusion_answer_for_recognized_forms():
+    combined = question('Você possui alguma deficiência ou neurodiversidade?', ['Sim','Não'])
+    specific = question('Do you have a disability?', ['Yes','No'])
+    assert personal.answer(combined, {'combined':'yes'}) == 'Sim'
+    assert personal.answer(combined, {'combined':'no'}) == 'Não'
+    assert personal.answer(specific, {'combined':'no'}) == 'No'
+    assert not personal.answer(specific, {'combined':'no','disability':'yes'})
+    for value in ('yes','unknown','decline'):
+        assert not personal.answer(specific, {'combined':value})
+    assert personal.answer(specific, {'combined':'yes','disability':'no'}) == 'No'
+    assert personal.answer(specific, {'disability':'yes'}) == 'Yes'
+    assert not personal.answer(dict(specific, options=['Yes']), {'combined':'no'})
+
+def test_single_inclusion_field_keeps_existing_answer(local_panel):
+    from playwright.sync_api import expect, sync_playwright
+
+    with main.db() as c:
+        main.put(c, 'protected', personal.encode({'disability':'yes'}))
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True, channel='msedge')
+        page = browser.new_page()
+        page.goto(local_panel)
+        page.get_by_role('button', name='My profile', exact=True).first.click()
+        launch = page.get_by_role('button', name='CPF, nationality, and disability or neurodivergence', exact=True)
+        dialog = page.locator('#personalBox')
+        inclusion = dialog.get_by_label('Do you have a disability or are you neurodivergent?', exact=True)
+        launch.click()
+        expect(inclusion).to_have_count(1)
+        expect(dialog.locator('[name="disability"]')).to_have_count(0)
+        expect(inclusion).to_have_value('legacy')
+        dialog.get_by_role('button', name='Save protected data').click()
+        expect(dialog).not_to_be_visible()
+        with main.db() as c:
+            assert personal.decode(main.get(c, 'protected')) == {'disability':'yes'}
+        launch.click()
+        inclusion.select_option('no')
+        dialog.get_by_role('button', name='Save protected data').click()
+        expect(dialog).not_to_be_visible()
+        with main.db() as c:
+            assert personal.decode(main.get(c, 'protected')) == {'combined':'no'}
+        browser.close()

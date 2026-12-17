@@ -3,6 +3,8 @@ const availabilityShifts = ['Horário comercial', 'Manhã', 'Tarde', 'Noite', 'M
 const availabilityLevels = ['Básico', 'Intermediário', 'Avançado', 'Fluente', 'Nativo']
 const availabilityLanguageCodes = 'aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br bs ca ce ch co cr cs cu cv cy da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu rm rn ro ru rw sa sc sd se sg si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu'
 const availabilityLanguageNames = new Intl.DisplayNames('pt-BR', {type: 'language', fallback: 'none'})
+const englishLanguageNames = new Intl.DisplayNames('en', {type: 'language', fallback: 'none'})
+const languageLabels = new Map(availabilityLanguageCodes.split(' ').map(code => [availabilityLanguageNames.of(code), englishLanguageNames.of(code)]))
 const availabilityLanguages = Array.from(new Set(availabilityLanguageCodes.split(' ').map(code => availabilityLanguageNames.of(code)).filter(Boolean)))
  .map(name => name.charAt(0).toLocaleUpperCase('pt-BR') + name.slice(1))
  .sort((left, right) => left.localeCompare(right, 'pt-BR'))
@@ -21,35 +23,35 @@ function setupAvailability() {
  const selectedShifts = savedHours.filter(value => availabilityShifts.includes(value))
  const hoursDetail = savedHours.filter(value => !availabilityShifts.includes(value)).join('; ')
  controls.innerHTML = `
-  <label for="availabilityStart">Disponibilidade para começar</label>
+  <label for="availabilityStart">Availability to start</label>
   <select id="availabilityStart" style="max-width:100%">
-   ${availabilityOption('', 'Ainda não informado')}
-   ${availabilityStarts.map(value => availabilityOption(value, value, value === start)).join('')}
-   ${availabilityOption('date', 'A partir de uma data', !!date)}
-   ${previousStart ? availabilityOption('previous', 'Anterior · ' + start, true) : ''}
+   ${availabilityOption('', 'Not provided')}
+   ${availabilityStarts.map(value => availabilityOption(value, uiLabel(value), value === start)).join('')}
+   ${availabilityOption('date', 'Starting on a specific date', !!date)}
+   ${previousStart ? availabilityOption('previous', 'Previous · ' + start, true) : ''}
   </select>
   <div id="availabilityDateGroup"${date ? '' : ' hidden'}>
-   <label for="availabilityDate">Data de início</label>
+   <label for="availabilityDate">Start date</label>
    <input id="availabilityDate" type="date" style="max-width:220px" value="${date ? [date[3], date[2], date[1]].join('-') : ''}" required${date ? '' : ' disabled'}>
   </div>
   <fieldset style="margin:12px 0 0;border:0;padding:0">
-   <legend>Horários e turnos preferidos</legend>
+   <legend>Preferred hours and shifts</legend>
    <div id="availabilityShifts" class="row">
     ${availabilityShifts.map(value => '<label><input type="checkbox" value="' + esc(value) + '"' +
-     (selectedShifts.includes(value) ? ' checked' : '') + '> ' + esc(value) + '</label>').join('')}
+     (selectedShifts.includes(value) ? ' checked' : '') + '> ' + esc(uiLabel(value)) + '</label>').join('')}
    </div>
-   <label for="availabilityHoursDetail">Dias ou horários específicos <small>(opcional)</small></label>
-   <input id="availabilityHoursDetail" placeholder="Ex. segunda a sexta, das 9h às 17h" value="${esc(hoursDetail)}">
+   <label for="availabilityHoursDetail">Specific days or hours <small>(optional)</small></label>
+   <input id="availabilityHoursDetail" placeholder="Example: Monday to Friday, 9 AM to 5 PM" value="${esc(hoursDetail)}">
   </fieldset>
-  <label for="availabilityTimezone">Fuso horário <small>(opcional)</small></label>
+  <label for="availabilityTimezone">Time zone <small>(optional)</small></label>
   <select id="availabilityTimezone" aria-describedby="availabilityTimezoneHelp" style="width:100%">
    ${availabilityTimezoneOptions(fields.timezone.value)}
   </select>
-  <small id="availabilityTimezoneHelp">O horário de verão pode alterar o offset exibido.</small>
+  <small id="availabilityTimezoneHelp">Daylight saving time may change the displayed offset.</small>
   <fieldset style="margin:12px 0;border:0;padding:0">
-   <legend>Idiomas e fluência</legend>
+   <legend>Languages and proficiency</legend>
    <div id="availabilityLanguageRows"></div>
-   <button id="availabilityAddLanguage" type="button" style="margin-top:6px">Adicionar idioma</button>
+   <button id="availabilityAddLanguage" type="button" style="margin-top:6px">Add language</button>
   </fieldset>`
  const startSelect = $('availabilityStart')
  const dateInput = $('availabilityDate')
@@ -89,7 +91,7 @@ function availabilityTimezoneOptions(current) {
    groups.get(offset).push(zone)
   }
   availabilityZoneGroups = [...groups].sort(([left], [right]) => left - right).map(([offset, zones]) => ({
-   label: Number.isFinite(offset) ? availabilityOffsetLabel(offset) : 'Outros fusos IANA',
+   label: Number.isFinite(offset) ? availabilityOffsetLabel(offset) : 'Other IANA time zones',
    offset,
    zones: zones.sort((left, right) => left.localeCompare(right, 'pt-BR'))
   }))
@@ -97,10 +99,10 @@ function availabilityTimezoneOptions(current) {
  const featured = ['America/Sao_Paulo', 'UTC']
  const previousZone = current && !featured.includes(current) && !availabilityZoneGroups.some(group => group.zones.includes(current))
  const now = new Date()
- return availabilityOption('', 'Ainda não informado') +
+ return availabilityOption('', 'Not provided') +
   featured.map(zone => availabilityOption(zone, availabilityTimezoneName(zone) + ' · ' +
    availabilityOffsetLabel(availabilityTimezoneOffset(zone, now)), current === zone)).join('') +
-  (previousZone ? availabilityOption(current, 'Anterior · ' + current, true) : '') +
+  (previousZone ? availabilityOption(current, 'Previous · ' + current, true) : '') +
   availabilityZoneGroups.map(({label, offset, zones}) => '<optgroup label="' + esc(label) + '">' +
    zones.map(zone => availabilityOption(zone, availabilityTimezoneName(zone) +
     (Number.isFinite(offset) ? ' · ' + label : ''), current === zone)).join('') +
@@ -128,7 +130,7 @@ function availabilityOffsetLabel(offset) {
 
 function availabilityTimezoneName(zone) {
  if (zone === 'UTC') return 'UTC'
- if (zone === 'America/Sao_Paulo') return 'São Paulo, Brasil (America/Sao_Paulo)'
+ if (zone === 'America/Sao_Paulo') return 'São Paulo, Brazil (America/Sao_Paulo)'
  const name = zone.split('/').at(-1).replaceAll('_', ' ')
  return name === zone ? zone : name + ' (' + zone + ')'
 }
@@ -156,21 +158,21 @@ function setupAvailabilityLanguages(field) {
   row.style.marginTop = '6px'
   const match = /^(.+) \(([^()]+)\)$/.exec(value)
   if (!value || (match && availabilityLanguages.includes(match[1]) && availabilityLevels.includes(match[2]))) {
-   row.innerHTML = `<select aria-label="Idioma" style="min-width:155px;max-width:100%">
-    ${availabilityOption('', 'Escolher idioma')}
-    ${availabilityLanguages.map(language => availabilityOption(language, language, language === match?.[1])).join('')}
+   row.innerHTML = `<select aria-label="Language" style="min-width:155px;max-width:100%">
+    ${availabilityOption('', 'Choose language')}
+    ${availabilityLanguages.map(language => availabilityOption(language, languageLabels.get(language.toLocaleLowerCase('pt-BR')) || language, language === match?.[1])).join('')}
    </select>
-   <select aria-label="Nível de fluência" style="max-width:100%">
-    ${availabilityOption('', 'Escolher nível')}
-    ${availabilityLevels.map(level => availabilityOption(level, level, level === match?.[2])).join('')}
+   <select aria-label="Proficiency level" style="max-width:100%">
+    ${availabilityOption('', 'Choose level')}
+    ${availabilityLevels.map(level => availabilityOption(level, uiLabel(level), level === match?.[2])).join('')}
    </select>`
   } else {
-   row.innerHTML = '<label style="flex:1">Idioma informado anteriormente<input value="' + esc(value) + '"></label>'
+   row.innerHTML = '<label style="flex:1">Previously entered language<input value="' + esc(value) + '"></label>'
   }
   const remove = document.createElement('button')
   remove.type = 'button'
-  remove.textContent = 'Remover'
-  remove.setAttribute('aria-label', value ? 'Remover idioma ' + value : 'Remover linha de idioma')
+  remove.textContent = 'Remove'
+  remove.setAttribute('aria-label', value ? 'Remove language ' + value : 'Remove language row')
   remove.addEventListener('click', () => {
    const focus = row.nextElementSibling?.querySelector('select, input') || $('availabilityAddLanguage')
    row.remove()

@@ -84,7 +84,7 @@ def experience_gap(j,p):
     if p.get('node_years') not in ('0','0.0','0,0'):return ''
     text=norm(j.get('description',''))
     if re.search(r'prior experience[^.]{0,95}node\.js/typescript.{0,65}mandatory requirements',text):
-        return 'A vaga exige experiência prática em backend com Node.js e TypeScript. Seu perfil indica 0 anos.'
+        return 'This job requires hands-on backend experience with Node.js and TypeScript. Your profile lists zero years.'
     return ''
 
 def plan(j,p,form,answers,attached,resolved=None):
@@ -92,19 +92,19 @@ def plan(j,p,form,answers,attached,resolved=None):
     blocks=[]
     extra={}
     if experience_gap(j,p):blocks.append(experience_gap(j,p))
-    if not p['verified']: blocks.append('Confirme os dados do perfil')
-    if not attached: blocks.append('Anexe o currículo')
-    if not p['surname'].strip() or '@' not in p['email'] or not p['phone'].strip(): blocks.append('Complete os dados de contato')
-    if not form or time.time()-form['checked']>86400: blocks.append('Atualize as vagas para conferir o formulário')
+    if not p['verified']: blocks.append('Confirm your profile information')
+    if not attached: blocks.append('Attach your resume')
+    if not p['surname'].strip() or '@' not in p['email'] or not p['phone'].strip(): blocks.append('Complete your contact details')
+    if not form or time.time()-form['checked']>86400: blocks.append('Refresh jobs to check the form')
     if not form:return blocks,extra
-    if not form['resume']: blocks.append('Confira o anexo no site')
-    if re.search(r'exclusiv|affirmative|afirmativa|\bpcd\b',norm(j['title'])):blocks.append('Confira os critérios da vaga exclusiva no site')
+    if not form['resume']: blocks.append('Review the attachment on the site')
+    if re.search(r'exclusiv|affirmative|afirmativa|\bpcd\b',norm(j['title'])):blocks.append('Review the job’s eligibility criteria on the company site')
     for q in form['questions']:
         value,source=resolve(q,p,answers)
         if resolved is not None and value:
             resolved.append(dict(label=q['label'],value=value,source=source,automatic=bool(deliverable(q))))
-        if source=='site': blocks.append('No site · '+q['label'])
-        elif not value: blocks.append('Responder · '+q['label'])
-        elif not deliverable(q): blocks.append('Já respondida · preencher no site · '+q['label'])
+        if source=='site': blocks.append('On site · '+q['label'])
+        elif not value: blocks.append('Answer · '+q['label'])
+        elif not deliverable(q): blocks.append('Answered · complete on site · '+q['label'])
         else: extra[q['name']]=value
     return blocks,extra

@@ -40,8 +40,8 @@ page=None
 review=None
 navigation=None
 MAX_HOPS=12
-UNKNOWN='Destino sem preenchimento assistido. Continue manualmente no navegador.'
-VERIFICATION='Confira se a página mudou ou exige login ou verificação.'
+UNKNOWN='Assisted form filling is unavailable for this destination. Continue manually in the browser.'
+VERIFICATION='Check whether the page has changed or requires sign-in or verification.'
 
 PORTALS={
     'blank':'','linkedin':'https://www.linkedin.com/jobs/','indeed':'https://br.indeed.com/',
@@ -87,13 +87,13 @@ class Navigation:
         self.version+=1
         public=public_url(url)
         if not public:
-            self.message='Navegação fora de HTTPS. Abra a vaga em uma nova sessão assistida.'
+            self.message='The tab navigated away from HTTPS. Open the job in a new assistant browser session.'
         elif self.urls and public==self.urls[-1]:
             return
         elif public in self.urls:
-            self.message='A navegação retornou a um endereço anterior. Abra a vaga em uma nova sessão assistida.'
+            self.message='The tab returned to a previous address. Open the job in a new assistant browser session.'
         elif len(self.urls)>=MAX_HOPS:
-            self.message='Limite de redirecionamentos atingido. Abra a vaga em uma nova sessão assistida.'
+            self.message='Redirect limit reached. Open the job in a new assistant browser session.'
         else:
             self.urls.append(public)
 
@@ -134,18 +134,18 @@ class Navigation:
             opened=handles-self.handles
             self.handles=handles
             if len(opened)>1:
-                self.message='Várias abas novas foram abertas. Importe manualmente o link público da vaga.'
+                self.message='Several tabs opened. Import the public job link manually.'
             elif opened:
                 handle=next(iter(opened))
                 self.active=(driver,handle)
                 self.version+=1
             if handle not in handles:
-                raise ValueError('A aba assistida foi fechada.')
+                raise ValueError('The assistant browser tab was closed.')
             driver.switch_to.window(handle)
             url=driver.current_url
         else:
             if self.active.is_closed():
-                raise ValueError('A aba assistida foi fechada.')
+                raise ValueError('The assistant browser tab was closed.')
             url=self.active.url
         self.observe(url)
         return url
@@ -177,7 +177,7 @@ def start(folder,portal='blank',url=None):
         navigation=Navigation(page)
         navigation.watch(page)
     else:
-        raise ValueError('Navegador sem suporte a preenchimento assistido.')
+        raise ValueError('This browser does not support assisted form filling.')
     if target:
         navigation.observe(target)
         if isinstance(page,tuple):
@@ -199,13 +199,13 @@ def route():
 
 def interact(change=None, expected=None):
     if navigation is None:
-        raise ValueError('Abra primeiro uma aba assistida.')
+        raise ValueError('Open an assistant browser tab first.')
     current=navigation.current()
     if navigation.message:
         raise ValueError(navigation.message)
     version=navigation.version
     if expected is not None and expected!=(version,current):
-        raise ValueError('A página mudou. Analise os campos novamente.')
+        raise ValueError('The page changed. Scan the fields again.')
     if not public_url(current):
         raise ValueError(UNKNOWN)
 
@@ -227,7 +227,7 @@ def interact(change=None, expected=None):
     else:
         raise ValueError(UNKNOWN)
     if navigation.current()!=current or navigation.version!=version:
-        raise ValueError('A página mudou. Analise os campos novamente.')
+        raise ValueError('The page changed. Scan the fields again.')
     data=navigation.evaluate(SCRIPT,dict(expected=current,change=change))
     if data is None:
         raise ValueError(VERIFICATION)
@@ -245,10 +245,11 @@ def proposals(rows,p,missing=None):
         previous.append(q)
         if re.search('salary|salario|compensation|remuneracao|password|senha|consent|accept|declaro|declare|cpf|disability|deficiencia|nationality|nacionalidade',facts.label(label)):continue
         if personal.key(q) or profile_answers.discovery(label):continue
-        answer=profile_answers.from_profile(q,p) or facts.recall(q,p)
+        answer=profile_answers.from_profile(q,p) or facts.recall(q,p) or profile_answers.resume_answer(q,p)
         if not answer and missing is not None:
             key=facts.reusable_key(q)
-            if key in facts.DEFS or key.startswith(('learned_','time_')):
+            if (key in facts.DEFS and key not in ('support_exp','front_exp','english_meeting','manager')
+                    or key in ('home_location','node_years') or key in facts.get_values(p)):
                 missing[key]=[label,'duration' if key.startswith('time_') else (row['choices'] or 'text')]
         if not answer or (row['type']=='select-one' and answer not in row['choices']):continue
         if row['type']=='number' and not re.fullmatch(r'\d+',answer):continue
@@ -277,12 +278,12 @@ def scan(p):
 def fill(token,indices,p):
     global review
     if not review or review[0]!=token:
-        raise ValueError('Analise os campos novamente.')
+        raise ValueError('Scan the fields again.')
     _,state,items=review
     review=None
     _,rows,_=interact(expected=state)
     if proposals(rows,p)!=items:
-        raise ValueError('Os campos mudaram. Analise novamente.')
+        raise ValueError('The fields changed. Scan again.')
     count=0
     for item in items:
         if item['i'] not in indices:

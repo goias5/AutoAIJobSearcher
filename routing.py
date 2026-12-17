@@ -21,12 +21,12 @@ def greenhouse(url):
 def public_url(url):
     u = urlsplit(safe(url))
     if any(u.hostname==site or u.hostname.endswith('.'+site) for site in ('remotejobs.io','flexjobs.com','weworkremotely.com')):
-        raise ValueError('Portal indisponível por restrição de idade.')
+        raise ValueError('This job site is unavailable due to age restrictions.')
     if len(url)>2048 or u.netloc.lower()!=u.hostname or not re.fullmatch(r'[a-z0-9.-]+\.[a-z]{2,}',u.hostname):
-        raise ValueError('Use o link HTTPS público da vaga.')
+        raise ValueError('Use the public HTTPS link for the job.')
     query = [(k,v) for k,v in parse_qsl(u.query,keep_blank_values=True) if k in ('jk','vjk','currentJobId','gh_jid')]
     if len({k for k,v in query})!=len(query) or any(not re.fullmatch('[a-zA-Z0-9_-]{1,80}',v) for k,v in query):
-        raise ValueError('Link ambíguo.')
+        raise ValueError('Ambiguous link.')
     return u._replace(netloc=u.hostname,query=urlencode(query)).geturl()
 
 def identify(url):
@@ -36,31 +36,31 @@ def identify(url):
         return ('gh',*gh)
     result = destinations.identify(url) or sources.identify(url)
     if result and result[0] not in LABELS:
-        raise ValueError('Portal indisponível por restrição de idade.')
+        raise ValueError('This job site is unavailable due to age restrictions.')
     if result and result[0] in LABELS:
         return tuple(map(str,result))
 
 def resolve(chain):
     if not 1<=len(chain)<=12:
-        raise ValueError('Confira o percurso da vaga.')
+        raise ValueError('Review the job’s navigation path.')
     seen, origins, target = set(), {}, None
     for raw in chain:
         url = public_url(raw)
         if url in seen:
-            raise ValueError('O percurso voltou à mesma página. Confira o link final.')
+            raise ValueError('The path returned to the same page. Check the final link.')
         seen.add(url)
         item = identify(url)
         if item:
             key = ':'.join(item)
             if len(item)==3:
                 if target and target!=key:
-                    raise ValueError('Há mais de uma requisição. Importe uma vaga de cada vez.')
+                    raise ValueError('Multiple requisitions found. Import one job at a time.')
                 target = key
             elif any(k.startswith(item[0]+':') and k!=key for k in origins):
-                raise ValueError('Há mais de um anúncio do mesmo portal. Confira a origem.')
+                raise ValueError('Multiple listings from the same site found. Check the source.')
             origins[key] = url
     if not item or (target and target!=':'.join(item)):
-        raise ValueError('Destino não reconhecido. Confira no site e informe o link público da vaga final.')
+        raise ValueError('Unrecognized destination. Check the site and enter the final public job link.')
     return item, url, origins
 
 def schema(c):
@@ -102,7 +102,7 @@ def lookup(c,ref):
 def link(c,job,ref,url):
     c.execute('insert or ignore into origins values(?,?,?)',(ref,job,url))
     if lookup(c,ref)!=job:
-        raise ValueError('Origem já vinculada a outra vaga.')
+        raise ValueError('This source is already linked to another job.')
 
 def merge(c,old,job):
     if old==job:
@@ -128,7 +128,7 @@ def save(c,j,origins=None,*,verified=True):
     row=c.execute('select id,source,data,active from jobs where source=? or url=? order by source=? desc limit 1',
                   (key,j['url'],key)).fetchone()
     if row and row['source']!=key and not row['source'].startswith(('manual:','lead:')) and not known:
-        raise ValueError('O endereço pertence a outra requisição.')
+        raise ValueError('This address belongs to another requisition.')
     job=group or known or (row['id'] if row else None)
     if job:
         current=c.execute('select * from jobs where id=?',(job,)).fetchone()
@@ -148,7 +148,7 @@ def save(c,j,origins=None,*,verified=True):
         if old and old!=job:
             source=c.execute('select source from jobs where id=?',(old,)).fetchone()[0]
             if not source.startswith(('lead:','manual:')) and not (group and ref==key):
-                raise ValueError('A origem já aponta para outra requisição. Confira os links.')
+                raise ValueError('This source already points to another requisition. Check the links.')
             merge(c,old,job)
             if blocked(c,job):
                 c.execute("update jobs set status='Conferir envio' where id=? and status in ('Nova','Salva','Revisada')",(job,))

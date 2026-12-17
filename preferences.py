@@ -25,11 +25,11 @@ def custom(value):
 def validate(p,old):
     for k,items in OPTIONS.items():
         if p[k]!=old[k] and p[k] not in items and not custom(p[k]):
-            raise ValueError('Escolha uma faixa válida ou confira os limites personalizados.')
+            raise ValueError('Choose a valid salary range or check the custom limits.')
     if p['workstyle']!=old['workstyle'] and p['workstyle']:
         modes=p['workstyle'].split(', ')
         if len(set(modes))!=len(modes) or not set(modes)<=set(MODES):
-            raise ValueError('Escolha uma modalidade válida.')
+            raise ValueError('Select a valid work arrangement.')
 
 def chosen(p):
     modes=set(p.get('workstyle','').split(', '))

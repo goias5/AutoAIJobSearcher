@@ -16,12 +16,12 @@ def contains(text,t):
 def safe(url):
     u=urlsplit(url)
     if u.scheme!='https' or not u.hostname or u.username is not None or any(ord(c)<32 for c in url) or '\\' in url or any(c.isspace() for c in url):
-        raise ValueError("Informe uma URL HTTPS válida.")
+        raise ValueError("Enter a valid HTTPS URL.")
     return u._replace(fragment='').geturl()
 
 def fetch(board):
     if not re.fullmatch('[a-z0-9_-]{1,60}',board):
-        raise ValueError('Código de empresa inválido')
+        raise ValueError('Invalid company code')
     r=httpx.get(f'https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true',timeout=22)
     r.raise_for_status()
     for j in r.json()['jobs']:
@@ -51,14 +51,14 @@ def assess(j,p):
     modes=detect(title+' '+loc)
     remote='Remoto' in modes
     requested=chosen(p)
-    if any(x in title for x in terms(p['exclude'])): reasons.append('Termo excluído')
-    if any(x in body for x in terms(p.get('exclude_body',''))): reasons.append('Expressão excluída na descrição')
+    if any(x in title for x in terms(p['exclude'])): reasons.append('Excluded term')
+    if any(x in body for x in terms(p.get('exclude_body',''))): reasons.append('Excluded term in the description')
     if requested and requested!=set(MODES):
         if not modes: unknown.append('Confirmar modalidade de trabalho')
         elif modes.isdisjoint(requested): reasons.append('Modalidade fora do filtro')
-        elif not modes<=requested: unknown.append('Confirmar opções de modalidade')
+        elif not modes<=requested: unknown.append('Verify available work arrangements')
     if (p['places'] or p.get('countries')) and not locations.match(j['location'],p):
-        if remote or loc=='a confirmar': unknown.append('Confirmar região elegível')
+        if remote or loc=='a confirmar': unknown.append('Verify eligible region')
         else: reasons.append('Local fora do filtro')
     score=(50 if match else 0)+round(50*min(1,len(hits)/min(4,max(1,len(skills)))))
     return dict(score=score,hits=hits,roles=match,reasons=reasons,unknown=unknown,

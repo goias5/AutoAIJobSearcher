@@ -12,23 +12,23 @@ $('otherStart').onclick=async()=>{
  $('importNote').textContent=''
  $('otherStart').disabled=true
  try{
-  $('otherNote').textContent='Abrindo…'
+  $('otherNote').textContent='Opening…'
   await api('other/start',{portal:$('otherPortal').value,query:$('portalQuery').hidden?'':$('otherQuery').value.trim()})
-  $('otherNote').textContent='Acesse o formulário nessa aba e clique em Analisar campos aqui.'
+  $('otherNote').textContent='Open the application form in that tab, then select Scan fields here.'
  }catch(e){$('otherNote').textContent=e.message}finally{$('otherStart').disabled=false}
 }
 $('otherScan').onclick=async()=>{
  resetOther()
- $('otherNote').textContent='Verificando campos visíveis…'
+ $('otherNote').textContent='Checking visible fields…'
  try{
   proposal=await api('other/scan',{})
-  $('otherNote').textContent=proposal.message||proposal.host+' · '+proposal.items.length+' respostas compatíveis em '+proposal.total+' campos visíveis e vazios.'
+  $('otherNote').textContent=uiLabel(proposal.message)||proposal.host+' · '+proposal.items.length+' matching answers across '+proposal.total+' visible empty fields.'
   if(proposal.stage)await load()
   const missing=Object.keys(proposal.missing)
   if(missing.length){
    const b=$('otherMissing')
    b.hidden=false
-   b.textContent='Revisar no perfil ('+missing.length+')'
+   b.textContent='Review in profile ('+missing.length+')'
    b.onclick=async()=>{
     $('otherBox').close()
     await load()
@@ -45,7 +45,7 @@ $('otherFill').onclick=async()=>{
  $('otherFill').disabled=true
  try{
   const count=await api('other/fill',{token:proposal.token,indices})
-  $('otherNote').textContent=count+' de '+indices.length+' campos preenchidos. Confira no site antes de enviar.'
+  $('otherNote').textContent=count+' of '+indices.length+' fields filled. Review them on the site before submitting.'
  }catch(e){$('otherNote').textContent=e.message}
  finally{resetOther();$('otherFill').disabled=false}
 }
@@ -55,23 +55,23 @@ $('otherPortal').onchange=()=>{
 $('readRoute').onclick=async()=>{
  try{
   const urls=await api('other/route',{})
-  if(!urls.length)throw Error('Percurso indisponível ou ambíguo. Cole os links públicos da vaga.')
+  if(!urls.length)throw Error('The navigation history is unavailable or ambiguous. Paste the public job links.')
   $('routeLinks').value=urls.join('\n')
-  $('importNote').textContent='Confira as páginas e retire links que não pertencem à vaga.'
+  $('importNote').textContent='Review the pages and remove any links unrelated to this job.'
  }catch(e){$('importNote').textContent=e.message}
 }
 $('importLink').onclick=async()=>{
  const chain=$('routeLinks').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
- if(!chain.length){$('importNote').textContent='Cole o endereço do anúncio.';return}
+ if(!chain.length){$('importNote').textContent='Paste the listing URL.';return}
  $('importLink').disabled=true
- $('importNote').textContent='Conferindo destino…'
+ $('importNote').textContent='Checking destination…'
  try{
   const result=await api('import-link',{chain,title:$('jobTitle').value,company:$('jobCompany').value})
   d=await api('data')
   const item=d.jobs.find(j=>j.id===result.id)
-  if(!item)throw Error('Registro fora da lista. Confira filtros, status e disponibilidade.')
+  if(!item)throw Error('This job is outside the list. Check filters, status, and availability.')
   id=item.id;tab=groups.findIndex((_,n)=>belong(item,n));q=''
-  if(tab<0)throw Error('Vaga já registrada e arquivada.')
+  if(tab<0)throw Error('This job is already recorded and archived.')
   $('otherBox').close()
   for(const k of ['routeLinks','jobTitle','jobCompany'])$(k).value=''
   $('importNote').textContent=''
@@ -84,9 +84,9 @@ async function resumePortal(n){
  resetOther()
  $('otherBox').showModal()
  $('routeLinks').value=j.url
- $('otherNote').textContent='Abrindo a vaga…'
+ $('otherNote').textContent='Opening the listing…'
  try{
   await api('other/start',{url:j.url})
-  $('otherNote').textContent='Confira o destino na aba. Use o percurso para vincular uma candidatura externa.'
+  $('otherNote').textContent='Check the destination in the tab. Use its navigation history to link an external application.'
  }catch(e){$('otherNote').textContent=e.message}
 }

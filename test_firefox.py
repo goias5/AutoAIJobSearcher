@@ -25,7 +25,7 @@ def test_firefox(tmp_path,monkeypatch):
     d=firefox_agent.start(tmp_path/'profile',True)
     try:
         d.get(url)
-        assert firefox_agent.handle(d,url,fields).startswith('3 ')
+        assert firefox_agent.handle(d,url,fields).startswith('Filled 3 ')
         d.execute_script("document.querySelector('form').insertAdjacentHTML('beforeend','<div data-sitekey=x>Teste</div>')")
         assert firefox_agent.handle(d,url,fields,document())=='CAPTCHA'
         d.get(url)

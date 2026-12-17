@@ -63,9 +63,9 @@ def search(portal: str, query: str) -> str:
     if portal in _DISABLED:
         raise ValueError(_DISABLED[portal])
     if portal not in _SEARCH:
-        raise ValueError("Portal de vagas desconhecido.")
+        raise ValueError("Unknown job site.")
     if not isinstance(query, str) or not query.strip():
-        raise ValueError("Informe o cargo ou palavra-chave da busca.")
+        raise ValueError("Enter a job title or search keyword.")
     base, param = _SEARCH[portal]
     return base + "?" + urlencode({param: query.strip()})
 
@@ -75,5 +75,5 @@ def discover(portal: str, query: str) -> list[dict[str, str]]:
     if portal in _DISABLED:
         raise ValueError(_DISABLED[portal])
     if portal not in _SEARCH:
-        raise ValueError("Portal de vagas desconhecido.")
-    raise ValueError("Coleta automática indisponível neste portal. Use a busca manual.")
+        raise ValueError("Unknown job site.")
+    raise ValueError("Automatic search is unavailable for this site. Search manually.")

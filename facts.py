@@ -3,6 +3,7 @@ import re,json,hashlib
 from datetime import date
 from jobs import norm
 import personal
+import resume_profile
 
 def label(text):
     return ' '.join(norm(text).replace('’',"'").strip(' .?:*').split())
@@ -10,24 +11,24 @@ def label(text):
 YESNO=['Sim','Não']
 EDU=[f'{stage} {outcome}' for stage in ['Ensino fundamental','Ensino médio','Curso técnico','Graduação tecnológica','Graduação','Especialização','Mestrado','Doutorado'] for outcome in (['incompleta','completa'] if stage.startswith(('Graduação','Especialização')) else ['incompleto','completo'])]
 SPECS=[
- ('city','Cidade atual','text',['city','cidade','current city of residence','cidade de residencia atual']),
- ('state','Estado ou província','text',['state','state/province','estado','estado de residencia']),
+ ('city','Cidade atual','text',['city','cidade','current city','cidade atual','current city of residence','cidade de residencia','cidade de residencia atual','cidade onde reside']),
+ ('state','Estado ou província','text',['state','state/province','estado','estado de residencia','estado ou provincia']),
  ('based_br','Mora no Brasil?',YESNO,['are you based in brazil','voce esta localizado no brasil','voce mora no brasil','do you live in brazil']),
- ('based_sp','Mora na cidade de São Paulo?',YESNO,['voce reside em sao paulo','do you live in sao paulo']),
+ ('based_sp','Mora na cidade de São Paulo?',YESNO,['voce reside em sao paulo','do you live in sao paulo','mora na cidade de sao paulo','voce mora na cidade de sao paulo','do you live in the city of sao paulo']),
  ('home_permit','Tem autorização para morar e trabalhar no seu país de residência?',YESNO,['do you have authorization to live and work in your country','are you authorized to live and work in your country','are you legally authorized to live and work in your country of residence','voce tem autorizacao para morar e trabalhar no seu pais','voce possui autorizacao para viver e trabalhar no seu pais']),
  ('permit_type','Validade dessa autorização',['N/A (não sou estrangeiro)','Permanente','Até uma data'],[]),
  ('permit_until','Válida até','date',[]),
  ('eligible_br','Tem autorização legal para trabalhar no Brasil?',YESNO,['are you legally authorized to work in brazil','are you eligible to work in brazil','voce esta legalmente autorizado a trabalhar no brasil']),
  ('resident_br','Tem cidadania ou residência permanente no Brasil?',YESNO,['are you a citizen or permanent resident of brazil','voce tem cidadania ou residencia permanente no brasil']),
  ('sponsor_br','Precisa de patrocínio de visto para trabalhar no Brasil?',YESNO,['do you require visa sponsorship to work in brazil','precisa de patrocinio de visto para trabalhar no brasil']),
- ('education','Escolaridade',EDU,['qual e o seu grau de escolaridade','qual seu grau de escolaridade','escolaridade','grau de escolaridade','nivel de escolaridade']),
+ ('education','Escolaridade',EDU,['qual e o seu grau de escolaridade','qual seu grau de escolaridade','qual a sua escolaridade','qual e a sua escolaridade','escolaridade','grau de escolaridade','nivel de escolaridade','education level','level of education','highest level of education','what is your highest level of education']),
  ('course','Curso ou área de formação','text',['curso','area de formacao','field of study','major','degree subject']),
  ('school','Instituição de ensino','text',['instituicao de ensino','university','college/university','school','universidade']),
  ('portfolio','Site ou portfólio','url',['website','portfolio','portfolio url','personal website','site pessoal','link do portfolio','website url']),
  ('github','GitHub','url',['github','github url','github profile','github profile url','perfil no github']),
- ('english_talk','Confortável conversando em inglês?',YESNO,['are you comfortable communicating in english','voce se sente confortavel para se comunicar em ingles']),
- ('english_team','Confortável em equipes que trabalham principalmente em inglês?',YESNO,['are you comfortable working in teams that primarily operate in english','voce se sente confortavel trabalhando em equipes que operam principalmente em ingles']),
- ('english_meeting','Confortável conduzindo reuniões em inglês com participantes internacionais?',YESNO,['are you comfortable conducting meetings in english, including with international stakeholders','voce se sente confortavel conduzindo reunioes em ingles com participantes internacionais']),
+ ('english_talk','Confortável conversando em inglês?',YESNO,['are you comfortable communicating in english','are you comfortable speaking english','are you comfortable speaking in english','voce se sente confortavel para se comunicar em ingles','voce se sente confortavel conversando em ingles','voce se sente confortavel falando ingles']),
+ ('english_team','Confortável em equipes que trabalham principalmente em inglês?',YESNO,['are you comfortable working in teams that primarily operate in english','voce se sente confortavel trabalhando em equipes que operam principalmente em ingles','voce se sente confortavel em equipes que trabalham principalmente em ingles']),
+ ('english_meeting','Confortável conduzindo reuniões em inglês com participantes internacionais?',YESNO,['are you comfortable conducting meetings in english, including with international stakeholders','are you comfortable conducting meetings in english with international participants','voce se sente confortavel conduzindo reunioes em ingles com participantes internacionais']),
  ('support_exp','Já trabalhou com atendimento ao cliente?',YESNO,['voce possui experiencia previa com atendimento ao cliente','do you have previous customer service experience','tem experiencia com atendimento ao cliente']),
  ('front_exp','Tem experiência prática em engenharia de software no frontend?',YESNO,['do you have previous hands on background in software engineering (front-end)','tem experiencia pratica em engenharia de software no frontend']),
  ('learn','Aceita aprender e trabalhar com outras linguagens e tecnologias?',YESNO,['are you open to learning and working with different programming languages and technology stacks','aceita aprender novas linguagens e tecnologias']),
@@ -37,6 +38,11 @@ SPECS=[
  ('manager','Anos e meses em funções de gestão','duration',['how many years of management experience do you have','quantos anos de experiencia em gestao voce tem']),
 ]
 DEFS={key:(title,kind) for key,title,kind,_ in SPECS}
+EDUCATION_KEYS=('education','course','school','portfolio','github')
+RESIDENCE_KEYS=('city','state','based_br','based_sp')
+ENGLISH_KEYS=('english_talk','english_team','english_meeting')
+EDUCATION_EN=('Elementary school','High school','Technical program','Technology degree',
+              "Bachelor's degree",'Postgraduate specialization',"Master's degree",'Doctorate')
 ALIASES={alias:key for key,_,_,aliases in SPECS for alias in aliases}
 ALIASES.update({'first name':'first','primeiro nome':'first','full name':'name','nome completo':'name','last name':'surname','sobrenome':'surname','e-mail':'email','email':'email','phone':'phone','telefone':'phone','linkedin':'linkedin','phone number':'phone','mobile':'phone','celular':'phone','linkedin profile':'linkedin','email address':'email'})
 def get_values(p):
@@ -86,6 +92,18 @@ def answer(q,p):
     s=label(q['label'])
     values=get_values(p)
     value=values.get(k)
+    if k in RESIDENCE_KEYS:
+        place=resume_profile.residence(p.get('residence',''))
+        if place:
+            city,state,country=place
+            value={'city':city,'state':state,'based_br':'Sim' if country=='BR' else 'Não'}.get(k,value)
+            if k=='based_sp':
+                if country!='BR' or label(state) not in ('sp','sao paulo'):
+                    value='Não'
+                elif label(city)=='sao paulo':
+                    value='Sim'
+                elif s in ('mora na cidade de sao paulo','voce mora na cidade de sao paulo','do you live in the city of sao paulo'):
+                    value='Não'
     if k in ('home_permit','permit_type'):
         expiry=values.get('permit_until')
         if values.get('permit_type')=='Até uma data' and (not expiry or date.fromisoformat(expiry)<date.today()):return ''
@@ -101,9 +119,21 @@ def answer(q,p):
         if 'anos' in s:return f"{y} {'ano' if y==1 else 'anos'} e {m} {'mês' if m==1 else 'meses'}"
         return f"{y} year{'s' if y!=1 else ''} and {m} month{'s' if m!=1 else ''}"
     options=q.get('options',[])
+    if k=='education':
+        index=EDU.index(value)
+        stage=EDUCATION_EN[index//2]
+        status='completed' if index%2 else 'incomplete'
+        english=(f'{stage} ({status})', f'{stage} {status}', f'{status} {stage}')
+        if options:
+            accepted={label(x) for x in (value,*english)}
+            matches=[option for option in options if label(option) in accepted]
+            return matches[0] if len(matches)==1 else ''
+        if s.startswith(('what ','education ','highest ','level of education')):
+            return english[0]
     if options:
         equivalents={'Sim':('yes','sim'),'Não':('no','nao')}.get(value,(label(value),))
-        return next((x for x in options if label(x) in equivalents),'')
+        matches=[x for x in options if label(x) in equivalents]
+        return matches[0] if len(matches)==1 else ''
     if s.startswith(('are ','do ','how ','have ')):return {'Sim':'Yes','Não':'No','Sem preferência':'No preference'}.get(value,value)
     return value
 

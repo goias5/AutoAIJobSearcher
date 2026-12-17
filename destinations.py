@@ -50,7 +50,7 @@ def fetch(board):
     region = "eu." if board.startswith("eu:") else ""
     tenant = board.removeprefix("eu:")
     if not re.fullmatch(LABEL, tenant):
-        raise ValueError("Empresa Lever inválida")
+        raise ValueError("Invalid Lever company")
     offset = 0
     seen = set()
     while True:
@@ -71,7 +71,7 @@ def fetch(board):
         if len(rows) < 100:
             return
         if len(seen) == before:
-            raise ValueError("A página Lever não contém novos anúncios verificáveis.")
+            raise ValueError("The Lever page has no new verifiable listings.")
         offset += len(rows)
 
 
@@ -88,12 +88,12 @@ PROBE = """() => {
 }"""
 
 MESSAGES = {
-    "login": "Conclua o acesso ou a verificação no navegador assistido. Depois analise a etapa novamente.",
-    "receipt": "A página exibe um possível comprovante. Confira a empresa e a requisição antes de registrar o resultado. Evite repetir o envio.",
-    "attachment": "Selecione o currículo no site e confira o nome do arquivo e os dados importados antes de avançar.",
-    "required": "Revise os campos sinalizados e as perguntas que aparecerem após suas respostas. Analise novamente ao avançar.",
-    "fields": "Responda no site com seu perfil e revise as declarações e perguntas condicionais antes de avançar.",
-    "review": "Confira a vaga e a etapa no site. Após o envio manual, confira o comprovante da requisição.",
+    "login": "Sign in or complete verification in the assistant browser, then scan this step again.",
+    "receipt": "The page shows a possible receipt. Verify the company and requisition before recording the outcome. Avoid submitting again.",
+    "attachment": "Select your resume on the site and check the filename and imported data before continuing.",
+    "required": "Review flagged fields and any follow-up questions. Scan again after proceeding.",
+    "fields": "Use your profile to answer on the site. Review declarations and conditional questions before continuing.",
+    "review": "Review the job and the current step on the site. After submitting manually, check the receipt for this requisition.",
 }
 
 

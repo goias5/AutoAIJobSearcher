@@ -2,18 +2,20 @@
 
 Abra **Iniciar.cmd** com dois cliques. O painel usa http://127.0.0.1:8765 no navegador padrão. Mantenha a janela de terminal aberta, use Ctrl+C para parar. Uma instância por vez.
 
+O painel **Minhas vagas** abre diretamente. No rodapé, **Conheça o assistente** leva à [página de apresentação local](http://127.0.0.1:8765/apresentacao), com exemplos fictícios. Se o programa já estava aberto durante a atualização, termine as operações em andamento e reinicie pelo Iniciar.cmd para carregar a nova rota. As telas se adaptam à largura da janela. O acesso continua restrito ao computador Windows que executa o programa.
+
 ## Perfil e candidaturas
 
-1. Em Meu perfil, confira o PDF salvo ou envie outro. O app guarda uma cópia local para anexar em lote. Trocar o PDF reinicia as respostas e os dados pessoais. Informe seus contatos, experiência, idiomas, disponibilidade e preferências. Confirme apenas o que estiver correto.
+1. Em **Meu perfil → Currículo**, confira o PDF salvo ou envie outro. A primeira importação sugere valores nos campos vazios. Trocar o PDF preserva o perfil, as respostas, os dados protegidos e a apresentação. Use **Preencher campos com o PDF salvo** para aproveitar novas sugestões nos campos vazios. Confira o PDF e os campos que deseja atualizar. Marque a confirmação e salve o perfil antes de se candidatar.
 2. Os filtros de título, exclusão, localização e modalidade determinam a busca. Os demais campos são referências para revisão. O app não deduz autorização de trabalho, salário, idade nem elegibilidade. Confira essas condições por vaga.
 3. Atualizar vagas confere formulários públicos da Greenhouse e anúncios publicados pela Lever. A aba Abertas filtra por anúncios verificados nas últimas 24 horas e remove bancos de talentos reconhecidos no título. O histórico preserva registros acompanhados. A disponibilidade pode mudar após a busca.
-4. Em Central de respostas, filtre pela empresa ou abra uma vaga e responda só às perguntas dela. O app reaproveita respostas por empresa e enunciado. Confira a abrangência antes de salvar. Use a opção de cópia para responder no site quando o campo não for compatível. Os campos protegidos têm autorização separada.
-5. Aplicar nas prontas lista os destinos, dados e respostas compatíveis. A fila considera todas as vagas prontas, independentemente da aba ou busca de texto. Confira a lista inteira. O app revalida os formulários antes de enviar, um por vez. Parar após a atual interrompe as próximas tentativas. Campos de escolha, consentimentos e dúvidas de elegibilidade ficam para revisão.
-6. A IA local compara o currículo e perfil com os textos das vagas. A similaridade de conteúdo ajuda a ordenar a lista. Não representa chance de contratação. Esta instalação usa MiniLM multilíngue quantizado em private/model. Em outra instalação sem esses arquivos o app usa o filtro por termos.
+4. Abra uma vaga e resolva as pendências mostradas no início do detalhe. A Central de respostas reúne perguntas de várias empresas. A residência vem do perfil quando o campo é compatível. Perguntas reconhecidas sobre conhecer alguém na empresa recebem “Não” ou “No” em formulários compatíveis. Se você conhece alguém e quer mencionar o contato, abra a candidatura e preencha pelo site. Os campos protegidos têm autorização separada.
+5. Abra **Revisar lote** no painel ou **Candidatar em lote** no perfil. A lista inclui todas as vagas prontas, independentemente da aba ou busca de texto. Confirme o envio para essa lista. Mantenha o painel aberto enquanto o app revalida e envia uma candidatura por vez. É possível parar após a atual. O resultado mostra cada tentativa e o total confirmado. As cartas são geradas a partir do perfil e da vaga quando o formulário aceita uma e o perfil está no modo automático.
+6. A lista usa correspondências de título e competências para ordenar as vagas. Quando disponível, a IA local também compara o currículo com as descrições para ajudar na ordenação. O detalhe mostra os termos encontrados em vez de uma nota.
 
 ## Responder uma vez
 
-Em **Meu perfil → Respostas**, salve informações que valem para várias empresas. O painel também reúne assuntos de experiência encontrados nos formulários. Selecione anos e meses ou indique que não tem experiência. Deixe em branco o que não souber. A Central de respostas permite filtrar por duração e por perguntas com várias opções. As pendências de cada vaga aparecem numeradas, inclusive as que precisam ser resolvidas no site.
+Em **Meu perfil → Respostas**, revise preferências e informações que valem para várias empresas. Perguntas novas aparecem na **Central de respostas** e nos detalhes da vaga. As respostas reutilizáveis já guardadas ficam em **Respostas de empresas já salvas**. A Central permite filtrar por duração e por perguntas com várias opções. As pendências também indicam campos que precisam ser preenchidos no site.
 
 Em **Meu perfil → Currículo → CPF, nacionalidade e inclusão**, os campos são opcionais. Esses valores são protegidos pela conta Windows via DPAPI. Para usá-los em candidaturas integradas, autorize o compartilhamento no envio. O app não deduz a nacionalidade a partir da localização.
 
@@ -32,13 +34,13 @@ Consulte a [matriz e os limites](ROADMAP.md), as [regras das fontes](FONTES_PORT
 
 Em **Meu perfil → Respostas**, informe a autorização para morar e trabalhar no seu país de residência. Se escolher Sim, indique N/A se não for estrangeiro, Permanente ou Até uma data. A pergunta de validade é vinculada à autorização anterior. Uma data vencida impede o reaproveitamento. As perguntas específicas sobre o Brasil são independentes.
 
-Quando o nível de idioma corresponde a uma única opção, o painel aceita a descrição associada sem confirmação adicional. Confira o nível no perfil e as respostas na Central.
+Em **Disponibilidade**, um nível fluente ou nativo atende perguntas reconhecidas sobre conversar em inglês ou trabalhar em equipes que usam inglês. Conduzir reuniões internacionais pode usar um relato explícito de prática no currículo junto com a fluência confirmada. Perguntas específicas e opções ambíguas ficam para revisão na Central.
 
-As novas perguntas profissionais reconhecidas aparecem no perfil. A primeira resposta compatível salva na vaga pode ser reutilizada entre empresas. O app compara o assunto, a redação e as opções disponíveis, com equivalências em português e inglês. Apague o valor em Respostas e salve para suspender o uso geral. Respostas específicas já salvas têm prioridade. Declarações, perguntas condicionais sem contexto e campos sem correspondência segura podem exigir revisão.
+O app usa evidências explícitas do currículo confirmado para perguntas reconhecidas de prática profissional e de proficiência. Em perguntas que juntam as duas, ele procura evidência de prática e um nível declarado que corresponda a uma única opção. A Central mostra a origem da resposta e preserva o texto e as opções da empresa. Quando precisar responder, a primeira resposta compatível pode ser reutilizada em perguntas equivalentes. Apague o valor em Respostas e salve para suspender o uso geral. Respostas específicas já salvas têm prioridade.
 
 ## Perguntas já respondidas
 
-Em Meu perfil → Currículo, confira telefone com DDI, e-mail e cidade atual. É possível aproveitar a cidade do PDF quando ela for reconhecida. A residência é independente das preferências de localização. O app usa o perfil confirmado para perguntas equivalentes de contato, idiomas, LinkedIn, início e pretensão salarial quando o formato permitir. Salário atual, cidadania, tempo de experiência e outras declarações dependem de respostas explícitas.
+Em **Meu perfil → Currículo**, informe a residência como cidade, estado e país para responder a perguntas equivalentes de localização. A residência é independente das preferências de localização. O app usa o perfil confirmado para perguntas equivalentes de contato, formação, links, idiomas, início e pretensão salarial quando o formato permitir. Salário atual, cidadania, tempo de experiência e outras declarações dependem de respostas explícitas.
 
 O botão de cada vaga mostra apenas as perguntas dela. Em Já respondidas, uma alteração salva vale para aquela empresa e pergunta. Remover a resposta específica restaura o uso do perfil. Declarações pessoais exigem confirmação. Caso o formulário externo não aceite uma resposta preparada, a candidatura fica para revisão.
 
@@ -48,7 +50,9 @@ No painel da vaga, expanda as pendências, responda diretamente nos campos e cli
 
 Em Meu perfil → Emprego, informe a situação profissional, empresa, salário base atual em reais e remuneração variável, se desejar. O salário base atual só é reaproveitado automaticamente a partir desse campo se a caixa de compartilhamento estiver marcada. Respostas digitadas diretamente nas perguntas têm prioridade. A pretensão salarial fica em Salário.
 
-Separe tecnologias usadas com assistência de IA daquelas que domina de forma independente. A pergunta sobre anos de backend com Node.js e TypeScript tem um valor próprio. O PDF original permanece inalterado. A detecção de incompatibilidade é limitada a requisitos explícitos reconhecidos, por isso confira a descrição antes de enviar.
+Na seção de currículo do perfil, use o campo opcional de prática com ferramentas e tecnologias de IA para registrar ferramentas, modelos ou plataformas que você usou diretamente. O campo é uma anotação local do perfil. A pontuação e as cartas usam a lista de competências confirmadas. Se você preencheu o campo anterior, suas anotações estão disponíveis para consulta abaixo do novo campo.
+
+A pergunta sobre anos de backend com Node.js e TypeScript tem um valor próprio. A detecção de incompatibilidade é limitada a requisitos explícitos reconhecidos, por isso confira a descrição antes de enviar.
 
 Para a pergunta sobre a descoberta de uma vaga pública, a busca com IA pode sugerir Other ou Outro. Perguntas sobre conhecer a empresa, indicações e declarações pessoais são distintas. Nenhuma declaração de conflito da Wellhub é presumida. As escolhas e detalhes são guardados localmente por vaga. A opção de não ter nada a declarar exclui as demais e torna os detalhes não aplicáveis. Confira e conclua a declaração no site.
 
@@ -62,7 +66,7 @@ Marque uma ou mais modalidades. O botão Aceitar todas marca Remoto, Híbrido e 
 
 - Em Cargos, selecione áreas e, se desejar, tipos de contrato e senioridade. Os termos adicionais no título ampliam a busca por área. Use Enter para incluir um termo e o botão × para retirá-lo. O filtro aceita qualquer uma das áreas marcadas. Níveis e contratos restringem os resultados quando a informação estiver explícita.
 - Em Locais, comece a digitar uma cidade ou região e selecione a sugestão. Clique em Países e territórios para escolher destinos com bandeiras. A busca considera qualquer um dos destinos selecionados. As escolhas não representam autorização para trabalhar. Consulte as [fontes e a cobertura](geo/FONTES.md).
-- Em Disponibilidade, escolha início, turnos, fuso opcional e idiomas com o respectivo nível. Esses dados funcionam como referência e não respondem automaticamente às perguntas dos sites.
+- Em Disponibilidade, escolha início, turnos, fuso opcional e idiomas com o respectivo nível. Início e fluência podem responder a perguntas compatíveis nos formulários reconhecidos.
 - Em Cartas, a opção padrão personaliza cada carta. O modelo local seleciona temas da descrição e competências confirmadas que aparecem no anúncio. Frases predefinidas compõem o texto em português ou inglês. Sem evidências suficientes, a carta fica em branco. Se preferir, use uma apresentação fixa ou desative as cartas. O perfil mantém o texto fixo mesmo no modo automático.
 
 ## Envio automático autorizado
@@ -90,6 +94,6 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe main.py
 ```
 
-Na instalação preparada troque .venv por .runtime. A linha de comando também aceita main.py refresh e main.py import "C:\caminho\curriculo.pdf". A importação troca o texto anterior e limpa os campos pessoais. Somente PDFs com texto, até 15 páginas e 8 MB.
+Na instalação preparada troque .venv por .runtime. A linha de comando também aceita main.py refresh e main.py import "C:\caminho\curriculo.pdf". A troca guarda o novo arquivo e o texto extraído, preserva os dados salvos e solicita nova confirmação do perfil. São aceitos PDFs com texto de até 15 páginas e 8 MB.
 
 Veja a [arquitetura atual](ARCHITECTURE.md).

@@ -61,8 +61,8 @@ def test_firefox_preferences(tmp_path,monkeypatch):
         from selenium.webdriver.common.keys import Keys
         wait.until(lambda _:el('#cityQuery')).send_keys('Goiâ')
         options=browser.find_elements('css selector','#cityResults button')
-        assert 'Goiânia, Goiás, Brasil' in [x.text for x in options]
-        next(item for item in options if item.text=='Goiânia, Goiás, Brasil').click()
+        assert 'Goiânia, Goiás, Brazil' in [x.text for x in options]
+        next(item for item in options if item.text=='Goiânia, Goiás, Brazil').click()
         el('#countrySummary').click()
         assert len(browser.find_elements('css selector','#countryResults input'))==249
         el('#countryQuery').send_keys('Brasil')
@@ -80,7 +80,7 @@ def test_firefox_preferences(tmp_path,monkeypatch):
         assert el('#usdSelect').get_property('value')==preferences.FLEX
         assert len(browser.find_elements('css selector','#modeOptions input:checked'))==2
         wait.until(lambda _:'Goiânia' in el('#cityChips').get_property('textContent'))
-        assert 'Brasil' in el('#countryChips').get_property('textContent')
+        assert 'Brazil' in el('#countryChips').get_property('textContent')
         assert 'Analista GIS' in el('#roleTitleChips').get_property('textContent')
         assert el('[data-role-options=categories] input[value=support]').is_selected()
         assert el('#availabilityTimezone').get_property('value')=='America/Sao_Paulo'

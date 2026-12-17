@@ -55,4 +55,13 @@ def test_browser_submission():
             <select required id="question_13"><option value="">Choose</option><option value="7">BRA (+55)</option></select><input type="file" id="cover_letter"><textarea id="cover_letter_text"></textarea>
             <button>Submit application</button></form>""")
             assert submission.send(page,J['url'],dict(fields,question_13='BRA (+55)',**{key:'Teste de carta'}),document())=='Enviada'
+        page.set_content("""<form onsubmit="event.preventDefault();document.body.innerHTML='<h1>Thank you for applying!</h1>'">
+        <input id="first_name"><input id="last_name"><input id="email"><input id="resume" type="file">
+        <div class="select__control"><input id="candidate-location" role="combobox" aria-required="true"
+          oninput="document.getElementById('matches').hidden=false"></div>
+        <div id="matches" hidden><div role="option" onclick="document.getElementById('candidate-location').value='';
+          document.querySelector('.select__control').insertAdjacentHTML('afterbegin','<span class=select__single-value>Goiânia, State of Goiás, Brazil</span>');
+          this.parentElement.hidden=true">Goiânia, State of Goiás, Brazil</div></div>
+        <button>Submit application</button></form>""")
+        assert submission.send(page,J['url'],dict(fields,location='Goiânia, GO, Brazil'),document())=='Enviada'
         b.close()

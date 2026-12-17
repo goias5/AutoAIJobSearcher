@@ -42,12 +42,12 @@ def test_panel_import_and_continue(tmp_path,monkeypatch):
             page.goto(base)
             page.locator('#b1').wait_for()
             for origin in (LI,IN):
-                page.get_by_role('button',name='Sites de vagas',exact=True).click()
+                page.get_by_role('button',name='Job sites',exact=True).click()
                 page.locator('#routeLinks').fill('\n'.join([origin,MID,GH]))
                 page.locator('#importLink').click()
                 expect(page.locator('#otherBox')).to_be_hidden()
                 expect(page.locator('#view')).to_contain_text('Greenhouse')
-            expect(page.locator('#view')).to_contain_text('Indeed Brasil')
+            expect(page.locator('#view')).to_contain_text('Indeed Brazil')
             expect(page.locator('#view')).to_contain_text('LinkedIn Jobs')
             expect(page.locator('#list button')).to_have_count(2)
             expect(page.locator('#batch')).to_contain_text('(2)')
@@ -60,8 +60,11 @@ def test_panel_import_and_continue(tmp_path,monkeypatch):
                     route.fulfill(json='Conferir envio')
             page.route('**/submit/*',intercept)
             page.locator('#batch').click()
+            expect(page.locator('#goBatch')).to_be_disabled()
+            page.locator('#batchAllow').check()
             page.locator('#goBatch').click()
-            expect(page.locator('#progress')).to_contain_text('Conferir envio')
+            expect(page.locator('#progress')).to_contain_text('Verify submission')
+            expect(page.locator('#batchResult')).to_have_text('Envios confirmados: 0 de 2')
             assert len(set(calls))==2 and not errors
             b.close()
     finally:

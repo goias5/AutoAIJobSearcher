@@ -64,7 +64,7 @@ def test_popup_invalidates_review_even_on_same_url(tab):
     token = forms.scan({})['token']
     child = Tab(DESTINATION)
     tab.handlers['popup'](child)
-    with pytest.raises(ValueError, match='página mudou'):
+    with pytest.raises(ValueError, match='page changed'):
         forms.fill(token, [], {})
     assert child.scripts == []
 
@@ -73,12 +73,12 @@ def test_cycle_and_limit_block_dom(tab):
     tab.goto(COMPANY)
     tab.goto(ORIGIN)
     assert forms.route() == []
-    assert 'retornou' in forms.scan({})['message']
+    assert 'returned' in forms.scan({})['message']
     assert tab.scripts == []
     forms.navigation = forms.Navigation(tab)
     for index in range(forms.MAX_HOPS + 1):
         forms.navigation.observe(f'https://example.com/{index}')
-    assert 'Limite' in forms.scan({})['message']
+    assert 'Redirect limit' in forms.scan({})['message']
 
 
 def test_destination_inspection_can_block_before_form_scan(tab, monkeypatch):
@@ -120,7 +120,7 @@ def test_firefox_follows_single_new_handle_and_blocks_ambiguity():
     assert navigation.urls == [ORIGIN, COMPANY, DESTINATION]
     driver.urls.update(second=ORIGIN, third=DESTINATION)
     navigation.current()
-    assert 'Várias abas' in navigation.message
+    assert 'Several tabs' in navigation.message
 
 
 def test_protected_and_salary_fields_stay_out_of_proposals():

@@ -2,6 +2,8 @@
 import re
 from letters import pdf_bytes
 import assist
+from locations import _catalog, normalize
+from resume_profile import residence
 from playwright.sync_api import TimeoutError as BrowserTimeout
 
 PENDING='Conferir envio'
@@ -29,20 +31,33 @@ READY="""(f,fields)=>{
             if(el.id==='cover_letter'&&fields.cover_letter&&el.type==='file')continue
             if(el.type==='file'){if(el.files.length||el.required)return false;continue}
             if(el.type==='radio'||el.type==='checkbox'){if(el.type==='checkbox'&&el.name.endsWith('[]')&&Object.hasOwn(fields,el.name))continue;if(el.checked||el.required)return false;continue}
-            if(el.id && Object.hasOwn(fields,el.id) && fields[el.id]){
-              if(el.tagName==='SELECT'&&!el.multiple&&el.selectedOptions.length===1&&el.selectedOptions[0].text.trim()===fields[el.id])continue
+            const key=el.id==='candidate-location'?'location':el.id
+            if(key && Object.hasOwn(fields,key) && fields[key]){
+              if(el.tagName==='SELECT'&&!el.multiple&&el.selectedOptions.length===1&&el.selectedOptions[0].text.trim()===fields[key])continue
               if(el.getAttribute('role')==='combobox'){
                 const wrapper=el.closest('[class*="__control"], [class*="-control"]')
                 const selected=wrapper?.querySelector('[class*="single-value"], [class*="singleValue"]')
-                if(!el.value&&selected?.textContent.trim()===fields[el.id])continue
+                if(!el.value&&selected?.textContent.trim()===fields[key])continue
                 return false
               }
-              if(el.tagName!=='SELECT'&&el.value===fields[el.id])continue
+              if(el.tagName!=='SELECT'&&el.value===fields[key])continue
             }
             if(el.value||el.required||el.getAttribute('aria-required')==='true'||el.isContentEditable)return false
           }
           return !f.querySelector('[aria-invalid=true], [aria-busy=true], [role=alert]:not(:empty)')
         }"""
+
+def location_option(value,labels):
+    def canonical(text):
+        place=residence(text)
+        if not place:return ()
+        city,state,country=place
+        state=re.sub(r'^state of |^estado de ', '', normalize(state))
+        codes=_catalog()[3].get((country,state),())
+        return normalize(city),next(iter(codes)).lower() if len(codes)==1 else state,country
+    expected=canonical(value)
+    matches=[label for label in labels if normalize(label)==normalize(value) or (expected and canonical(label)==expected)]
+    return matches[0] if len(matches)==1 else ''
 
 def challenge(page):
     if page.locator('input[type=password]:visible,input[autocomplete="one-time-code"]:visible').count():
@@ -59,6 +74,7 @@ def send(page,url,fields,pdf):
         if stop: return stop
         form=page.locator('form').filter(has=page.locator('input#first_name:visible'))
         if form.count()!=1: return REVIEW
+        verified_fields=dict(fields)
         for k,v in fields.items():
             if not v: continue
             if k=='cover_letter':continue
@@ -69,6 +85,7 @@ def send(page,url,fields,pdf):
                     box.check(timeout=2000)
                 continue
             el=form.locator('textarea#cover_letter_text:visible' if k=='cover_letter_text' else f'input#{k}:visible,select#{k}:visible,textarea#{k}:visible')
+            if k=='location':el=el.or_(form.locator('input#candidate-location:visible[role=combobox]'))
             if k=='phone' and not el.count(): continue
             if el.count()!=1 or page.url!=url: return REVIEW
             if el.evaluate("e=>e.tagName==='SELECT'"):
@@ -77,7 +94,14 @@ def send(page,url,fields,pdf):
                 continue
             if el.get_attribute('role')=='combobox':
                 if el.input_value():return REVIEW
-                el.click(timeout=2000)
+                if k=='location':el.fill(v,timeout=2000)
+                else:el.click(timeout=2000)
+                if k=='location':
+                    options=page.get_by_role('option')
+                    options.first.wait_for(timeout=3500)
+                    v=location_option(v,options.all_inner_texts())
+                    if not v:return REVIEW
+                    verified_fields[k]=v
                 option=page.get_by_role('option',name=v,exact=True)
                 option.first.wait_for(timeout=2000)
                 if option.count()!=1 or page.url!=url:return REVIEW
@@ -106,7 +130,7 @@ def send(page,url,fields,pdf):
         if stop: return stop
         if page.url!=url or page.get_by_text(DONE).count(): return REVIEW
         # Don't submit unknown answers, preselected consent or invalid controls.
-        ready=form.evaluate(READY,fields)
+        ready=form.evaluate(READY,verified_fields)
         if not ready or page.url!=url or challenge(page): return REVIEW
         if not attach.count() or not attach.evaluate("(e,n)=>e.files.length===1 && e.files[0].size===n",len(pdf)): return REVIEW
         clicked=True

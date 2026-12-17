@@ -51,9 +51,10 @@ def test_browser(tmp_path,monkeypatch):
     import uvicorn,threading,time
     monkeypatch.setattr(main,'DATA',tmp_path/'db')
     with main.db() as c:
-        main.add(c,J)
-        main.put(c,'profile',{'boards':'test'})
-    monkeypatch.setattr(main.screening,'inspect',lambda j:dict(checked=time.time(),questions=[],resume=True))
+        main.add(c,dict(J,description='Python, SQL, OpenRouter e Hugging Face Transformers'))
+        main.put(c,'profile',{'boards':'test','ai_skills':'SQL, Docker'})
+    monkeypatch.setattr(main.screening,'inspect',lambda j:dict(checked=time.time(),questions=[],resume=True,cover='cover_letter_text'))
+    monkeypatch.setattr(main,'check_forms',lambda:0)
     with main.db() as c: main.put(c,'forms',{J['key']:main.screening.inspect(J)})
     server=uvicorn.Server(uvicorn.Config(main.app,host='127.0.0.1',port=0,log_level='error'))
     t=threading.Thread(target=server.run,daemon=True)
@@ -72,15 +73,24 @@ def test_browser(tmp_path,monkeypatch):
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.goto(base)
             page.locator('#b1').wait_for()
-            page.get_by_text('Meu perfil',exact=True).first.click()
+            page.get_by_text('My profile',exact=True).first.click()
             page.locator('input[name=name]').fill('Ana Teste')
-            page.locator('[name=skills]').fill('Python')
+            page.locator('[name=skills]').fill('Python, SQL, OpenRouter')
             page.locator('[name=verified]').check()
-            page.get_by_text('Salvar perfil').click()
-            page.locator('#draft').wait_for()
-            assert 'Python' in page.locator('#draft').input_value()
-            page.get_by_text('Pausar por CAPTCHA').click()
-            page.get_by_text('Pendências 1').click()
+            page.get_by_label('Hands-on experience with AI tools and technologies').fill('OpenRouter, Hugging Face Transformers')
+            page.get_by_text('Save profile').click()
+            page.locator('details:has(#draft) > summary').click()
+            letter=page.locator('#draft').input_value()
+            assert 'Python' in letter and 'SQL' in letter and 'OpenRouter' in letter
+            assert 'Hugging Face' not in letter
+            page.get_by_text('My profile',exact=True).first.click()
+            assert page.locator('[name=skills]').input_value()=='Python, SQL, OpenRouter'
+            assert page.locator('[name=ai_tools]').input_value()=='OpenRouter, Hugging Face Transformers'
+            page.get_by_text('View notes from the previous field',exact=True).click()
+            assert page.locator('#previousAiNotes').inner_text()=='SQL, Docker'
+            page.locator('#profile').get_by_role('button',name='Close',exact=True).click()
+            page.get_by_text('Pause for CAPTCHA').click()
+            page.get_by_text('Action needed 1').click()
             page.locator('#b1').wait_for()
             assert not errors
             page.route('**/*',lambda r:r.fulfill(content_type='text/html',body='<input id="first_name"><input id="email" value="keep"><input type="password">'))
@@ -90,7 +100,7 @@ def test_browser(tmp_path,monkeypatch):
             page.set_content('<div data-sitekey="abc">Verificação</div>')
             assert assist.inspect_form(page,J['url'],fields)=='CAPTCHA'
             page.set_content('<input id="first_name"><input id="email" value="keep">')
-            assert assist.inspect_form(page,J['url'],fields).startswith('1 ')
+            assert assist.inspect_form(page,J['url'],fields).startswith(('1 ', 'Filled 1 '))
             assert page.locator('#first_name').input_value()=='Ana'
             assert page.locator('#email').input_value()=='keep'
             ctx.close()

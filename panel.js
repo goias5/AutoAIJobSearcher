@@ -3,16 +3,19 @@ function ready(j){
 }
 function overview(){
  let count=d.jobs.filter(ready).length
- $('batch').textContent='Aplicar nas prontas ('+count+')'
+ $('batch').textContent='Review batch ('+count+')'
  $('rank').hidden=!d.ai
- $('message').textContent=d.jobs.filter(j=>j.available).length+' anúncios verificados na fonte · '+d.questions.filter(x=>questionState(x)==='pending').length+' perguntas sem resposta no app'
- $('pdfstate').textContent=d.pdf?'Currículo salvo · '+Math.ceil(d.pdf.size/1024)+' KB':'Envie seu currículo em PDF'
+ const active=d.jobs.filter(j=>j.available).length, pending=d.questions.filter(x=>questionState(x)==='pending').length
+ $('message').textContent=d.jobs.length?
+   active+(active===1?' open job':' open jobs')+' · '+pending+(pending===1?' unanswered question':' unanswered questions'):
+   'Organize your job search and track each application.'
+ $('batch').title='Review ready applications before authorizing submission.'
+ $('pdfstate').textContent=d.pdf?'Resume saved · '+Math.ceil(d.pdf.size/1024)+' KB':'Upload your resume PDF'
  $('download').hidden=!d.pdf
- $('resumeNote').textContent=d.pdf?'Usar o PDF do perfil ou selecionar outro arquivo abaixo.':'Escolha um PDF.'
 }
 async function analyze(){
- const b=$('rank');b.disabled=true;b.textContent='Analisando…'
- try{await api('rank',{});await load()}finally{b.disabled=false;b.textContent='Analisar com IA local'}
+ const b=$('rank');b.disabled=true;b.textContent='Reordenando…'
+ try{await api('rank',{});await load()}finally{b.disabled=false;b.textContent='Reordenar com IA local'}
 }
 let batchStop=false
 async function reviewBatch(){
@@ -21,23 +24,33 @@ async function reviewBatch(){
  const hash=d.pdf?.hash
  for(const j of list){
   const letter=await api('job/'+j.id)
-  j.batchLetter=letter
-  if(j.cover_required&&!letter.draft)return alert('Confira a carta obrigatória de '+j.title)
+  if(j.cover_required&&!letter.draft)return alert('Review the required cover letter for '+j.title)
   if(letter.cover&&letter.draft){
    j.extra={...j.extra,[letter.cover]:letter.draft}
    j.labels={...j.labels,[letter.cover]:letterNotice(letter)}
   }
  }
  $('goBatch').hidden=!list.length
- $('batchInfo').textContent=list.length?'Confira os dados e destinos. Autorize somente se você atende aos requisitos e os sites permitem automação. Será usado o currículo salvo. As cartas incluídas aparecem abaixo.\n\n'+Object.values(fields).join(' · ')+'\n\n'+list.map(j=>j.title+'\n'+j.url+'\n'+(!j.batchLetter.cover||!j.batchLetter.draft?letterNotice(j.batchLetter)+'\n':'')+Object.entries(j.extra).map(([k,v])=>j.labels[k]+' — '+v).join('\n')).join('\n\n'):'Nenhuma vaga pronta. Confira o perfil e as pendências por vaga. Perguntas sensíveis, seleções e termos exigem conferência no site.'
+ $('batchInfo').textContent=list.length?'Este lote usa o currículo salvo e inclui todas as vagas prontas, inclusive fora da aba atual. Confira os destinos e autorize apenas onde o site permite automação.\n\n'+Object.values(fields).join(' · ')+'\n\n'+list.map(j=>j.title+'\n'+j.url+'\n'+Object.entries(j.extra).map(([k,v])=>j.labels[k]+' — '+v).join('\n')).join('\n\n'):'Nenhuma vaga pronta. Confira as pendências no painel.'
+ const allow=$('batchAllow'), send=$('goBatch'), resultCount=$('batchResult')
+ $('batchConsent').hidden=!list.length
+ allow.checked=allow.disabled=false
+ send.disabled=true
+ resultCount.hidden=true
  $('progress').textContent=''
  privateConsent('multi',list)
+ const protectedAllow=$('multiAllow')
+ allow.onchange=protectedAllow.onchange=()=>{
+  send.disabled=!allow.checked||(!$('multiConsent').hidden&&!protectedAllow.checked)
+ }
  $('batchModal').showModal()
- $('goBatch').onclick=async()=>{
+ send.onclick=async()=>{
+  if(!allow.checked)return
   for(const j of list)personalVersion('multi',j)
   batchStop=false
-  $('goBatch').disabled=true
-  $('finishBatch').textContent='Parar após a atual'
+  send.disabled=allow.disabled=protectedAllow.disabled=true
+  let confirmed=0
+  $('finishBatch').textContent='Stop after current application'
   $('batchModal').oncancel=e=>{e.preventDefault();batchStop=true}
   try{
    for(const j of list){
@@ -45,23 +58,58 @@ async function reviewBatch(){
     $('progress').textContent+=j.title+' · '
     try{
      const result=await api('submit/'+j.id,{url:j.url,fields:{...fields,...j.extra},digest:hash,protected_version:personalVersion('multi',j),batch:true,confirm:true})
-     $('progress').textContent+=result+'\n'
+     if(result==='Enviada')confirmed++
+     $('progress').textContent+=uiLabel(result)+'\n'
     }catch(e){$('progress').textContent+=e.message+'\n';continue}
    }
   }finally{
-   $('goBatch').hidden=true;$('goBatch').disabled=false;$('finishBatch').textContent='Fechar';$('batchModal').oncancel=null;await load()
+   resultCount.textContent='Envios confirmados: '+confirmed+' de '+list.length
+   resultCount.hidden=false
+   $('batchConsent').hidden=true
+   allow.disabled=protectedAllow.disabled=false
+   send.hidden=true;$('finishBatch').textContent='Close';$('batchModal').oncancel=null;await load()
   }
  }
 }
 
 function letterNotice(a){
- if(!a.cover)return 'Sem campo de carta identificado. O envio automático não incluirá uma carta.'
- if(!a.draft)return 'Sem carta preparada. Confira as preferências e competências do perfil.'
- return a.cover==='cover_letter'?'Envio automático com a carta em PDF (carta.pdf).':'Envio automático com a carta no campo de texto.'
+ if(!a.cover)return 'Automatic submission will proceed without a cover letter because no compatible field was found.'
+ if(!a.draft)return 'No cover letter is ready. Review your profile preferences and skills.'
+ return a.cover==='cover_letter'?'Automatic submission attaches the cover letter as a PDF (carta.pdf).':'Automatic submission enters the cover letter in the text field.'
 }
 function updateLetterMode(){
  const mode=$('prefs').elements.letter_mode.value
  $('manualLetter').hidden=mode!=='fixed'
  $('prefs').elements.summary.required=mode==='fixed'
- $('letterHint').textContent=mode==='auto'?'A IA local cruza a descrição com suas competências confirmadas. A carta aparece na revisão e acompanha o currículo quando o site aceita. Seu texto fixo continua salvo.':mode==='fixed'?'A apresentação abaixo será usada em todas as cartas.':'Vagas que exigem carta ficarão para revisão.'
+ $('letterHint').textContent=mode==='auto'?'Local AI matches the job description to your confirmed skills. Review the letter before submission. It accompanies the resume when the site supports it. Your saved letter stays available.':mode==='fixed'?'The text below is used for every cover letter.':'Jobs that require a cover letter will need review.'
+}
+
+function showEmpty(){
+ let title,hint,label,act
+ if(q){
+  title='No search results'
+  hint='Try another job title, company, location, or job site.'
+  label='Clear search'
+  act=()=>{q=$('q').value='';render();$('q').focus()}
+ }else if(!d.jobs.length&&!d.p.verified&&tab===0){
+  title='Start with your profile'
+  hint='Add your resume and choose which roles and locations to search.'
+  label='Set up my profile'
+  act=openProfile
+ }else{
+  [title,hint]=[
+   ['No jobs to review','Check the companies in your profile or import a link under Job sites.'],
+   ['No saved jobs','Previously saved jobs appear here.'],
+   ['No action needed','Jobs that require a browser action or submission check appear here.'],
+   ['No recorded submissions','Track your submissions and employer responses here.'],
+   ['No open jobs','Refresh the listings or update your profile preferences.']
+  ][tab]
+  const available=tab!==4&&d.jobs.some(j=>j.available)
+  label=available?'View open jobs':'Update my profile'
+  act=available?()=>changeTab(4):openProfile
+ }
+ $('emptyTitle').textContent=title
+ $('emptyHint').textContent=hint
+ $('emptyAction').textContent=label
+ $('emptyAction').onclick=act
 }

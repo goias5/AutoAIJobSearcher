@@ -1,6 +1,8 @@
-const privateNames={cpf:'CPF',nationality:'Nacionalidade',combined:'Deficiência ou neurodiversidade',disability:'Deficiência'}
+const privateNames={cpf:'CPF',nationality:'Nationality',combined:'Disability or neurodivergence',disability:'Disability'}
+const privateFields=['cpf','nationality','combined']
 const privateBox=$('personalBox')
 let privateVersion=''
+let previousInclusion={}
 function draftValues(form){
  if(!form)return {}
  return Object.fromEntries([...form.querySelectorAll('.answerRow[data-dirty="1"]')].map(row=>[row.dataset.code,answerValue(row)]))
@@ -21,23 +23,34 @@ async function openPersonal(key='cpf'){
  const result=await api('personal/read',{})
  const f=$('privateForm').elements
  privateVersion=result.version
- f.nationality.innerHTML='<option value="">Não informado</option>'+result.countries.map(c=>'<option value="'+esc(c)+'">'+esc(c==='Brazilian'?'Brasileira (Brazilian)':c)+'</option>').join('')
- for(const k of Object.keys(privateNames))f[k].value=result.values[k]||''
+ f.nationality.innerHTML='<option value="">Not provided</option>'+result.countries.map(c=>'<option value="'+esc(c)+'">'+esc(c==='Brazilian'?'Brazilian':c)+'</option>').join('')
+ f.combined.querySelector('option[value="legacy"]')?.remove()
+ for(const k of privateFields)f[k].value=result.values[k]||''
+ const {combined='',disability=''}=result.values
+ previousInclusion={combined,disability}
+ if(disability&&!combined){
+  f.combined.add(new Option('Keep the previous disability answer','legacy'))
+  f.combined.value='legacy'
+ }
  privateBox.showModal()
- f[key].focus()
+ f[key==='disability'?'combined':key].focus()
 }
 privateBox.addEventListener('close',()=>{
- for(const k of Object.keys(privateNames))$('privateForm').elements[k].value=''
+ for(const k of privateFields)$('privateForm').elements[k].value=''
+ previousInclusion={}
 })
 $('privateForm').onsubmit=async e=>{
  e.preventDefault()
  const f=e.target
  const values=Object.fromEntries(new FormData(f))
+ const {combined,disability}=previousInclusion
+ if(disability&&values.combined===(combined||'legacy'))values.disability=disability
+ if(values.combined==='legacy')delete values.combined
  const temp=draftValues($('inlineQuestions')),dialogDrafts=draftValues($('responses'))
  const notes=$('notes')?.value
  const scroll=$('view').scrollTop
  const open=$('questions').open
- const active=open&&$('scope').textContent!=='Central de respostas'
+ const active=open&&$('scope').textContent!=='Answer center'
  await api('personal/save',{...values,version:privateVersion})
  privateBox.close()
  await load()
@@ -53,11 +66,11 @@ function privateConsent(prefix,rows){
  const protectedJobs=rows.filter(j=>j.protected?.length)
  $(prefix+'Allow').checked=false
  $(prefix+'Consent').hidden=!protectedJobs.length
- $(prefix+'Which').textContent=protectedJobs.map(j=>j.company+' · '+j.title+' — '+j.protected.join(', ')).join('\n')
+ $(prefix+'Which').textContent=protectedJobs.map(j=>j.company+' · '+j.title+' — '+j.protected.map(uiLabel).join(', ')).join('\n')
 }
 function personalVersion(prefix,j){
  if(!j.protected?.length)return ''
- if(!$(prefix+'Allow').checked)throw Error('Confira os dados protegidos e autorize o compartilhamento antes de enviar.')
+ if(!$(prefix+'Allow').checked)throw Error('Review the protected data and authorize sharing before submitting.')
  return d.protectedVersion
 }
 function durationField(q){
@@ -71,7 +84,7 @@ function durationField(q){
   if(parsed){years=+parsed[1];months=+parsed[2]}
  }
  const values=(max,n)=>'<option value="">—</option>'+Array.from({length:max+1},(_,i)=>'<option '+(i===n?'selected':'')+'>'+i+'</option>').join('')
- return '<div class="duration" data-unit="'+q.duration+'" data-pt="'+(/anos|meses/i.test(q.label)?1:0)+'"><div class="row"><label>Anos<select aria-label="Anos de experiência">'+values(80,years)+'</select></label><label>Meses<select aria-label="Meses de experiência">'+values(11,months)+'</select></label><button type="button" onclick="zeroDuration(this)">Sem experiência</button></div><label>Resposta para o formulário<input name="'+q.code+'" value="'+esc(answer)+'" placeholder="Selecione a duração ou escreva aqui"></label></div>'
+ return '<div class="duration" data-unit="'+q.duration+'" data-pt="'+(/anos|meses/i.test(q.label)?1:0)+'"><div class="row"><label>Years<select aria-label="Years of experience">'+values(80,years)+'</select></label><label>Months<select aria-label="Months of experience">'+values(11,months)+'</select></label><button type="button" onclick="zeroDuration(this)">No experience</button></div><label>Answer for the form<input name="'+q.code+'" value="'+esc(answer)+'" placeholder="Select a duration or type here"></label></div>'
 }
 function syncDuration(box){
  const [y,m]=box.querySelectorAll('select')

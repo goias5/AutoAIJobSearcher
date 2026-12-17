@@ -10,7 +10,7 @@ Este é o mapa para evolução dos conectores. O [documento anterior](ARQUITETUR
 | Coleta | `main.refresh`, `jobs.fetch`, `screening.scan` | Consulta empresas Greenhouse e Lever. Triagem de formulário e lote permanecem exclusivos da Greenhouse. |
 | Seleção | `jobs.assess`, `preferences.py`, `roles.py`, `locations.py` | Filtros, afinidade e incertezas de localização, modalidade e requisitos. |
 | IA local e cartas | `semantic.py`, `letters.py` | Similaridade local quando disponível e cartas geradas com evidências confirmadas. |
-| Respostas | `facts.py`, `profile_answers.py`, `personal.py`, `screening.py` | Resolve perguntas e calcula bloqueios. A Central e o perfil usam `responses.js`, `common.js` e `personal.js`. |
+| Respostas | `facts.py`, `profile_answers.py`, `resume_profile.py`, `personal.py`, `screening.py` | Extrai informações do currículo, resolve perguntas e calcula bloqueios. A Central e o perfil usam `responses.js`, `common.js` e `personal.js`. |
 | Envio integrado | `main.submit`, `submission.py`, `assist.py`, `firefox_agent.py` | Revalidação do formulário, reserva, preenchimento e tentativa autorizada no destino Greenhouse compatível. |
 | Outros sites | `other.js`, `other_forms.py`, rotas `/other/start`, `/other/scan`, `/other/fill` | Identifica a aba e o destino. Orienta etapas ou propõe campos compatíveis na Greenhouse. A pessoa conclui o envio. |
 
@@ -18,9 +18,13 @@ O navegador padrão determina o mecanismo. Firefox usa Selenium. Chrome e Edge u
 
 ## Persistência e respostas
 
-SQLite local em `private/`. A versão 3 adiciona `origins`, `aliases` e índices por vaga sem excluir registros antigos. `jobs` usa origem e URL únicas. `events` registra estados. `documents` guarda PDF e hash. `settings` inclui perfil, formulários, respostas, definições aprendidas e resultados. A importação de outro currículo redefine dados. O banco como um todo não é criptografado. Os campos opcionais tratados por `personal.py` usam DPAPI do Windows.
+SQLite local em `private/`. A versão 3 adiciona `origins`, `aliases` e índices por vaga sem excluir registros antigos. `jobs` usa origem e URL únicas. `events` registra estados. `documents` guarda PDF e hash. `settings` inclui perfil, formulários, respostas, definições aprendidas e resultados. A troca do currículo grava o arquivo, o texto extraído e a confirmação pendente em uma transação. Ela invalida a pontuação semântica anterior e preserva o perfil, as respostas e os dados protegidos. Reimportar o mesmo arquivo mantém a confirmação atual. O banco como um todo não é criptografado. Os campos opcionais tratados por `personal.py` usam DPAPI do Windows.
 
-A resolução separa dados protegidos, campos manuais e condicionais, respostas específicas, perfil e memória profissional. Uma correspondência única de idioma dispensa a confirmação de descrição. A validade depende da pergunta anterior sobre autorização. A memória usa regras de equivalência e normalização, sem garantia de reconhecer toda paráfrase. Uma resposta pode estar disponível e ainda exigir preenchimento manual no destino.
+Dados protegidos exibe uma pergunta sobre deficiência ou neurodiversidade. Uma resposta negativa pode servir para perguntas compatíveis só sobre deficiência. Uma resposta afirmativa à pergunta ampla só serve para essa pergunta. Respostas específicas antigas são preservadas enquanto o campo de inclusão é mantido. Perguntas mais específicas sem resposta compatível ficam para revisão e o compartilhamento exige autorização.
+
+A resolução considera dados protegidos, campos manuais e condicionais, respostas específicas, perfil, memória profissional e evidências do currículo. O painel e a revalidação antes do envio usam a mesma resolução. Uma correspondência única de idioma dispensa a confirmação de descrição. A validade depende da pergunta anterior sobre autorização. A memória usa regras de equivalência e normalização. Uma resposta pode estar disponível e ainda exigir preenchimento manual no destino.
+
+`resume_profile.py` usa o texto do PDF local para sugerir contatos, residência, idiomas, formação e links. A primeira importação sugere valores nos campos vazios. Depois de trocar o PDF, a ação **Preencher campos com o PDF salvo** permite aproveitar as novas sugestões nos campos vazios. Perguntas profissionais reconhecidas usam evidências explícitas, com prioridade para as respostas já informadas. Perguntas ambíguas ficam na Central. As regras usam texto selecionável e formatos reconhecidos, com suporte a português e inglês.
 
 ## Integração local de 16/12/2026
 

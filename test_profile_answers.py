@@ -40,3 +40,25 @@ def test_priority(client):
     assert read()=='Basic'
     assert client.post('/answers',json={'9':''}).is_success
     assert read()=='Fluent'
+
+def test_contact_and_residence_use_defaults_in_application_plan(client):
+    import time
+    from test_submit import document
+
+    contact=dict(question('Do you know someone that works at Example? If you do, please write down his/her name here :)'),
+                 kind='textarea',simple=False)
+    residence=dict(question('Location',i=10),name='location',simple=False)
+    select=question('Você conhece alguém que trabalha na empresa?', ['Sim','Não'],i=11)
+    p=dict(profile(),residence='Curitiba, PR, Brasil')
+    with main.db() as c:
+        main.store_pdf(c,document())
+        main.put(c,'profile',p)
+        main.put(c,'forms',{J['key']:dict(questions=[contact,residence,select],checked=time.time(),resume=True)})
+        main.put(c,'answers',{'9':'Old answer','10':'Old location','11':'Sim'})
+        main.add(c,J)
+    job=client.get('/data').json()['jobs'][0]
+    assert job['blocks']==[]
+    assert job['extra']=={'question_9':'No','location':p['residence'],'question_11':'Não'}
+    assert [item['source'] for item in job['questions']]==['contato','perfil','contato']
+    assert not resolve(question(select['label'], ['Sim','Prefiro não responder']),p,{})[0]
+    assert not resolve(question('Qual é o nome do funcionário que indicou você?'),p,{})[0]

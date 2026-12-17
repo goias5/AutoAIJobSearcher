@@ -1,11 +1,12 @@
 """Match exact, reusable questions to confirmed profile facts."""
 import re
 from jobs import norm
-import personal, facts
+import personal, facts, resume_profile
 
-LEVELS={'basico':('basic','basico'),'intermediario':('intermediate','intermediario'),
-        'avancado':('advanced','avancado'),'fluente':('fluent','fluente'),'nativo':('native','nativo')}
-LANG={'english':'ingles','portuguese':'portugues','spanish':'espanhol','french':'frances','german':'alemao','italian':'italiano'}
+LEVELS={norm(value):(english,norm(value)) for english,value in resume_profile.ENGLISH_LEVELS.items()}
+LANG={key:norm(value) for key,value in resume_profile.LANGUAGES.items()}
+LEVEL_ALIASES={key:norm(value) for key,value in resume_profile.LEVELS.items()}
+PROFILE_KINDS=('input_text','textarea','multi_value_single_select')
 def clean(s):
     return ' '.join(norm(s).replace('’',"'").strip(' .?:*').split())
 
@@ -25,12 +26,68 @@ def conflict(label):
 def discovery(label):
     return clean(label) in ('how did you hear about this opportunity','como voce ficou sabendo sobre esta oportunidade','how did you find this job','como voce soube desta vaga')
 
+def employee_contact(label):
+    prompt=clean(label).split('?',1)[0].strip()
+    if re.fullmatch(r'do you (?:personally )?know (?:anyone|someone|anybody) (?:(?:who |that )?(?:currently )?works?|(?:currently )?working) (?:at|for|in) .+',prompt):
+        return 'No'
+    if re.fullmatch(r'(?:voce )?conhece (?:alguem que trabalh[ae]|algum (?:funcionario|colaborador)(?: que trabalh[ae])?) (?:na|no|em|para|da|do|de) .+',prompt):
+        return 'Não'
+    return ''
+
+def language_levels(text):
+    levels={}
+    for lang,level in re.findall(r'([^;()]+)\s*\(([^()]+)\)',text):
+        key=LANG.get(clean(lang))
+        if key:
+            levels.setdefault(key,set()).add(LEVEL_ALIASES.get(clean(level),''))
+    return {lang:next(iter(values)) for lang,values in levels.items() if len(values)==1}
+
+def positive(choices,english):
+    return exact(choices,lambda x:x in ('yes','sim')) if choices else ('Yes' if english else 'Sim')
+
+def resume_answer(q,p):
+    if q.get('kind') not in PROFILE_KINDS:return ''
+    label=clean(q['label'])
+    options=q.get('options',[])
+    evidence=p.get('_resume_evidence',{})
+    experience=evidence.get('experience',())
+    if facts.fact_key(q)=='english_meeting':
+        if (evidence.get('meetings') and not facts.get_values(p).get('english_meeting')
+                and language_levels(p.get('languages','')).get('ingles') in ('nativo','fluente')):
+            return positive(options,label.startswith('are '))
+        return ''
+    if not facts.memory_key(q):return ''
+    en=re.fullmatch(r'(?:do you have|have you got) (?:any )?(?:professional )?experience (?:with|in) (.+)',label)
+    pt=re.fullmatch(r'(?:voce )?(?:tem|possui) (?:alguma )?experiencia (?:profissional )?(?:com|em) (.+)',label)
+    if en or pt:
+        return positive(options,en is not None) if resume_profile.topic((en or pt)[1]) in experience else ''
+    scale_en=re.fullmatch(r'which of the following best describes your technical proficiency and practical experience with (.+)',label)
+    scale_pt=re.fullmatch(r'qual das (?:opcoes|alternativas) melhor descreve sua proficiencia tecnica e experiencia pratica com (.+)',label)
+    if scale_en or scale_pt:
+        subject=resume_profile.topic((scale_en or scale_pt)[1])
+        level=clean(evidence.get('levels',{}).get(subject,''))
+        if subject in experience and level in LEVELS:
+            if options:return exact(options,lambda option:option in LEVELS[level])
+            return LEVELS[level][0].capitalize() if scale_en else evidence['levels'][subject]
+    return ''
+
 def from_profile(q,p):
     if not p.get('verified') or q.get('manual'):return ''
     label=clean(q['label'])
+    contact=employee_contact(label)
+    if contact and q.get('kind') in PROFILE_KINDS:
+        options=q.get('options',[])
+        if options or q['kind']=='multi_value_single_select':
+            return exact(options,lambda x:x in ('no','nao'))
+        return contact
     common=facts.answer(q,p)
     if common:return common
     choices=q.get('options',[])
+    values=language_levels(p.get('languages',''))
+    key=facts.fact_key(q)
+    if (key in ('english_talk','english_team') and q.get('kind') in PROFILE_KINDS
+            and not facts.get_values(p).get(key) and values.get('ingles') in ('nativo','fluente')):
+        return positive(choices,label.startswith('are '))
     en=label.startswith(('what','if you','how ','do you','where ','are you'))
     if discovery(label):
         if choices:return exact(choices,lambda x:x in ('other','outro','outros','outra'))
@@ -48,7 +105,7 @@ def from_profile(q,p):
     if label.startswith(('do you currently receive any variable compensation (e.g.,','voce recebe algum tipo de remuneracao variavel no seu cargo atual')):
         if p.get('variable_pay')=='no':return 'No' if en else 'Não'
         if p.get('variable_pay')=='yes':return p.get('variable_details','').strip()
-    if q.get('kind') not in ('input_text','textarea','multi_value_single_select'):return ''
+    if q.get('kind') not in PROFILE_KINDS:return ''
     def value(text):
         if choices:return exact(choices,lambda opt:opt==clean(text))
         return text.strip()
@@ -69,20 +126,15 @@ def from_profile(q,p):
         if label in ('availability to start','when can you start'):
             start={'Imediata':'Immediately','Em até 15 dias':'Within 15 days','Em até 30 dias':'Within 30 days','Em até 60 dias':'Within 60 days','A combinar':'Negotiable'}.get(start,'')
         return value(start)
-    levels={}
-    for lang,level in re.findall(r'([^;()]+)\s*\(([^()]+)\)',p.get('languages','')):
-        levels.setdefault(clean(lang),set()).add(clean(level))
     en=re.fullmatch(r"(?:what is your |what's your |your )?(english|portuguese|spanish|french|german|italian) (?:proficiency(?: level)?|level)",label)
     pt=re.fullmatch(r'(?:(?:qual (?:e )?(?:o )?(?:seu |o seu )?)?)nivel de (?:proficiencia (?:no |em |na )?)?(ingles|espanhol|portugues|frances|alemao|italiano)',label)
-    fluent=re.fullmatch(r'are you fluent in (english|spanish|portuguese|french|italian|german)',label)
-    if en or pt or fluent:
-        lang=pt[1] if pt else LANG[(en or fluent)[1]]
-        values=levels.get(lang,set())
-        if len(values)!=1:return ''
-        level=next(iter(values))
+    fluent_en=re.fullmatch(r'are you fluent in (english|spanish|portuguese|french|italian|german)',label)
+    fluent_pt=re.fullmatch(r'(?:voce )?(?:e fluente em|fala fluentemente) (ingles|espanhol|portugues|frances|alemao|italiano)',label)
+    if en or pt or fluent_en or fluent_pt:
+        level=values.get(LANG[(en or pt or fluent_en or fluent_pt)[1]])
         if level not in LEVELS:return ''
-        if fluent:
-            return exact(choices,lambda x:x in ('yes','sim')) if level in ('nativo','fluente') else ''
+        if fluent_en or fluent_pt:
+            return positive(choices,fluent_en is not None) if level in ('nativo','fluente') else ''
         if choices:
             return exact(choices,lambda opt:any(w.strip() in LEVELS[level] for w in opt.split(':')[0].split('/')))
         return LEVELS[level][0].capitalize() if en else level.capitalize()
@@ -103,19 +155,28 @@ def resolve(q,p,answers):
     if q['manual']:return '','site'
     if q.get('depends') and is_none(answers.get(q['depends'],'')):
         return ('Not applicable' if clean(q['label']).startswith('if ') else 'Não se aplica'),'declaracao'
+    auto=from_profile(q,p)
+    if employee_contact(q['label']):
+        if auto:return auto,'contato'
+        if p.get('verified'):return '','site'
+    if facts.fact_key(q) in (*facts.RESIDENCE_KEYS,'home_location') and auto:
+        return auto,'perfil'
     saved=answers.get(q['code'],'').strip()
     if saved:
         if q.get('options') and any(v not in q['options'] for v in saved.splitlines()):return '','revisar'
         return saved,'salva'
-    auto=from_profile(q,p)
     if auto and discovery(q['label']):return auto,'busca'
     if not auto and p.get('verified'):
         remembered=facts.recall(q,p)
         if remembered:return remembered,'memoria'
+        evidence=resume_answer(q,p)
+        if evidence:return evidence,'curriculo'
     return (auto,'perfil') if auto else ('','pendente')
 
 def deliverable(q):
     if conflict(q['label']):return False
+    if q['name']=='location' and q.get('kind')=='input_text' and not q.get('manual') and facts.fact_key(q)=='home_location':
+        return True
     if personal.key(q):return bool(re.fullmatch(r'question_\d+',q['name'])) and q.get('kind') in ('multi_value_single_select','input_text')
     if q.get('kind')=='multi_value_multi_select' and not q.get('manual') and re.fullmatch(r'question_\d+\[\]',q['name']):return True
     if q.get('kind')=='textarea' and not q.get('manual') and re.fullmatch(r'question_\d+',q['name']):return True

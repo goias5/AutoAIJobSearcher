@@ -1,9 +1,9 @@
 function setupRoles(){
  const fields=$('prefs').elements
  const groups={
-  categories:{label:'Áreas de atuação',choices:{software:'Desenvolvimento de software',support:'Suporte técnico',operations:'Operações',automation:'Automação',data:'Dados e IA',security:'Segurança da informação',quality:'Testes e qualidade',product:'Produto e design',infrastructure:'Infraestrutura e redes'}},
-  contracts:{label:'Tipos de contrato',choices:{clt:'CLT',pj:'PJ ou freelancer',internship:'Estágio',apprentice:'Jovem aprendiz',temporary:'Temporário',permanent:'Permanente / efetivo'}},
-  seniority:{label:'Níveis de experiência',choices:{intern:'Estágio',apprentice:'Jovem aprendiz',trainee:'Trainee',junior:'Júnior',mid:'Pleno',senior:'Sênior',lead:'Liderança técnica / Staff',manager:'Gestão'}}
+  categories:{label:'Career areas',choices:{software:'Software development',support:'Technical support',operations:'Operations',automation:'Automation',data:'Data and AI',security:'Information security',quality:'Testing and quality',product:'Product and design',infrastructure:'Infrastructure and networking'}},
+  contracts:{label:'Contract types',choices:{clt:'CLT',pj:'Contractor (PJ) or freelance',internship:'Internship',apprentice:'Youth apprenticeship',temporary:'Temporary',permanent:'Permanent'}},
+  seniority:{label:'Experience levels',choices:{intern:'Internship',apprentice:'Youth apprenticeship',trainee:'Trainee',junior:'Junior',mid:'Mid-level',senior:'Senior',lead:'Technical lead / Staff',manager:'Management'}}
  }
  const defaultTitles='software,developer,desenvolv,backend,back-end,fullstack,full stack,frontend,front-end,operações,operations,automação,automation'
  const normalize=value=>value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
@@ -37,13 +37,13 @@ function setupRoles(){
   return `<fieldset class="pay"><legend>${label}</legend><div class="row roleOptions" data-role-options="${key}">${options.map(([value,text])=>
    `<label><input type="checkbox" value="${esc(value)}" ${picked[key].includes(value)?'checked':''}> ${esc(text)}</label>`).join('')}</div><small data-role-help="${key}"></small></fieldset>`
  }).join('')}
- <fieldset class="pay"><legend>Termos adicionais no título (opcional)</legend>
- <p><small>Uma vaga entra pelo título se combinar com uma área marcada ou com um destes termos.</small></p>
+ <fieldset class="pay"><legend>Additional job title keywords (optional)</legend>
+ <p><small>A job title matches if it fits a selected career area or contains one of these terms.</small></p>
  <div class="row" id="roleTitleChips" aria-live="polite"></div>
- <label for="roleTitleInput">Adicionar um termo</label>
- <input id="roleTitleInput" list="roleTitleIdeas" placeholder="Ex. analista de sistemas" autocomplete="off">
- <datalist id="roleTitleIdeas"><option value="Analista de sistemas"><option value="Analista de suporte"><option value="Engenheiro de software"><option value="Desenvolvedor Python"><option value="Analista de operações"></datalist>
- <button type="button" id="roleTitleAdd">Adicionar</button></fieldset>`
+ <label for="roleTitleInput">Add a keyword</label>
+ <input id="roleTitleInput" list="roleTitleIdeas" placeholder="Example: Systems Analyst" autocomplete="off">
+ <datalist id="roleTitleIdeas"><option value="Systems Analyst"><option value="Support Analyst"><option value="Software Engineer"><option value="Python Developer"><option value="Operations Analyst"></datalist>
+ <button type="button" id="roleTitleAdd">Add</button></fieldset>`
 
  const box=$('roleTitleChips'), input=$('roleTitleInput')
  function sync(){
@@ -53,8 +53,8 @@ function setupRoles(){
    const selected=[...host.querySelectorAll(`[data-role-options="${key}"] input:checked`)].map(el=>el.value)
    fields[key].value=selected.join(', ') || (key==='categories'?'all':'')
    host.querySelector(`[data-role-help="${key}"]`).textContent=key==='categories'
-    ? selected.length?'Marque as áreas que quer buscar.':fields.roles.value?'Os termos abaixo definem o filtro de título.':'Qualquer área de atuação.'
-    : selected.length?'Vagas sem essa informação ficam para revisão.':key==='contracts'?'Qualquer tipo de contrato.':'Qualquer nível de experiência.'
+    ? selected.length?'Select the career areas you want to search.':fields.roles.value?'The terms below define the job title filter.':'Any career area.'
+    : selected.length?'Jobs without this information need review.':key==='contracts'?'Any contract type.':'Any experience level.'
   }
  }
  function renderChips(){
@@ -62,7 +62,7 @@ function setupRoles(){
    const button=document.createElement('button')
    button.type='button'
    button.textContent=title+' ×'
-   button.setAttribute('aria-label','Remover termo '+title)
+   button.setAttribute('aria-label','Remove keyword '+title)
    button.addEventListener('click',()=>{
     titles.splice(index,1)
     renderChips()

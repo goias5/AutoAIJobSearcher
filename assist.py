@@ -31,7 +31,7 @@ def permitted(url):
     return bool(greenhouse(url) and urlsplit(url).netloc=='job-boards.greenhouse.io')
 
 def inspect_form(page,url,fields):
-    if page.url!=url or not permitted(url): return 'Endereço mudou. Confira a página manualmente.'
+    if page.url!=url or not permitted(url): return 'The address changed. Check the page manually.'
     if page.locator('input[type=password]:visible').count(): return 'Login'
     if page.locator('iframe[title*="captcha" i]:visible,iframe[title*="challenge" i]:visible,[data-sitekey]:visible').count():
         return 'CAPTCHA'
@@ -42,7 +42,7 @@ def inspect_form(page,url,fields):
         if el.count()==1 and not el.input_value(timeout=1500):
             el.fill(value,timeout=2000)
             count+=1
-    return f'{count} campo(s) preenchido(s). Confira o formulário e conclua no navegador.'
+    return f'Filled {count} field(s). Review the form and finish in the browser.'
 
 def new_tab(folder):
     global engine,browser

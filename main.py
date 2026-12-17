@@ -1,6 +1,6 @@
 import preferences,roles
 import routing, jobs as listings, destinations, sources
-import personal,facts,other_forms
+import personal,facts,other_forms,resume_profile
 import screening, semantic, hashlib, re
 import assist, submission, base64
 import os
@@ -61,7 +61,8 @@ class Profile(BaseModel):
     share_pay:bool=False
     variable_pay:str=Field(default='',pattern='^(yes|no|)$')
     variable_details:str=''
-    ai_skills:str=''
+    ai_skills:str=''  # Anotações do campo anterior, preservadas para perfis existentes.
+    ai_tools:str=''
     node_years:str=Field(default='',pattern=r'^(?:[0-9]{1,2}(?:[.,][0-9])?)?$')
 
 
@@ -92,6 +93,10 @@ def get(c,k,default=None):
 
 def profile(c): return Profile(**get(c,'profile',{})).model_dump()
 
+def add_resume_evidence(p,text):
+    if p['verified'] and text:
+        p['_resume_evidence']=resume_profile.professional_evidence(text,p)
+
 def store_pdf(c,raw):
     c.execute('replace into documents values(1,?,?)',(raw,hashlib.sha256(raw).hexdigest()))
 
@@ -101,24 +106,35 @@ def import_cv(raw):
     if len(doc.pages)>15: raise ValueError()
     s='\n'.join(page.extract_text() or '' for page in doc.pages).strip()
     if not s: raise ValueError()
-    catalog='Python,Java,JavaScript,TypeScript,SQL,React,FastAPI,Pydantic,Excel,FFmpeg,Selenium,pytest,Docker,Google Cloud Run,RunPod,SQL Server,Redis,Firestore,Node.js,Power BI,Git,Customer Support,AWS,Azure,Angular,CSS,HTML,PostgreSQL'
+    saved_text=s[:60000]
+    digest=hashlib.sha256(raw).hexdigest()
     with db() as c:
+        c.execute('begin immediate')
+        previous=c.execute('select digest from documents where id=1').fetchone()
+        if previous and previous['digest']==digest:
+            return len(s)
         p=profile(c)
-        p.update(skills=', '.join(x for x in catalog.split(',') if contains(norm(s),norm(x))),verified=False,summary='',name='',surname='',email='',phone='',residence='')
-        put(c,'profile',p)
+        if not previous:
+            extracted=resume_profile.extract(saved_text)
+            suggestions=extracted.pop('common',{})
+            for key,value in extracted.items():
+                if not p[key].strip():p[key]=value
+            if suggestions:
+                common=facts.get_values(p)
+                additions={key:value for key,value in suggestions.items() if not common.get(key)}
+                if additions:
+                    merged=json.dumps(common | additions,ensure_ascii=False)
+                    if len(merged)<=100000:p['common']=merged
+            if not p['skills'].strip():
+                catalog='Python,Java,JavaScript,TypeScript,SQL,React,FastAPI,Pydantic,Excel,FFmpeg,Selenium,pytest,Docker,Google Cloud Run,RunPod,SQL Server,Redis,Firestore,Node.js,Power BI,Git,Customer Support,AWS,Azure,Angular,CSS,HTML,PostgreSQL'
+                assisted=set(terms(p['ai_skills']))
+                normalized=norm(s)
+                p['skills']=', '.join(x for x in catalog.split(',') if norm(x) not in assisted and contains(normalized,norm(x)))
+        p['verified']=False
         store_pdf(c,raw)
-        for k in ['common','employment','employer','current_pay','variable_pay','variable_details','ai_skills','node_years']:p[k]=''
-        p['share_pay']=False
-        put(c,'answers',{})
-        put(c,'learned_defs',{})
-        c.execute("delete from settings where k='protected'")
         put(c,'ranks',{})
-        for k in ['hours','timezone','linkedin','monthly','usd','workstyle','support','eligibility','experience','languages','availability','seniority']: p[k]=''
-        for k,pattern in [('phone',r'\+55 [\d -]+'),('email',r'[\w.\-+]+@[\w.\-]+'),('linkedin',r'linkedin\.com/in/[\w-]+/?')]:
-            found=re.search(pattern,s,re.I)
-            if found:p[k]=('https://' if k=='linkedin' else '')+found.group().strip()
         put(c,'profile',p)
-        put(c,'cv',s[:60000])
+        put(c,'cv',saved_text)
     return len(s)
 
 def add(c,j):
@@ -206,7 +222,13 @@ async def local(req:Request,next_call):
     return r
 
 @app.get('/')
-def home(): return HTMLResponse((ROOT/'index.html').read_text('utf8'))
+def home():
+    page=(ROOT/'index.html').read_text('utf8')
+    link='<a class="push" href="/apresentacao">About the assistant</a>'
+    return HTMLResponse(page.replace('<!-- presentation-link -->',link))
+
+@app.get('/apresentacao')
+def presentation(): return HTMLResponse((ROOT/'apresentacao.html').read_text('utf8'))
 
 @app.get('/geo/locations.json')
 def location_list():
@@ -228,9 +250,9 @@ def profile_script(asset:str):
 def suggest_intro(p:Profile):
     with db() as c: cv=get(c,'cv','')
     names=list(dict.fromkeys(x.strip() for x in p.skills.split(',') if x.strip() and len(x.strip())<=70))
-    if not names: raise HTTPException(400,'Informe suas competências antes de gerar a apresentação.')
+    if not names: raise HTTPException(400,'Enter your skills before generating a cover letter.')
     candidates=[x for x in names if contains(norm(cv),norm(x))] if cv else names
-    if not candidates:raise HTTPException(400,'Confira quais competências constam no currículo.')
+    if not candidates:raise HTTPException(400,'Check which skills are listed in your resume.')
     categories,titles=roles.role_filters(p.model_dump())
     areas=[roles.CATEGORIES[key][0] for key in categories if key in roles.CATEGORIES]
     focus=' '.join(areas+titles)
@@ -254,6 +276,8 @@ def data():
         forms=get(c,'forms',{})
         answers=get(c,'answers',{})
         doc=c.execute('select digest,length(pdf) from documents').fetchone()
+        cv_text=get(c,'cv','')
+        if doc:add_resume_evidence(p,cv_text)
         ranks=get(c,'ranks',{})
         questions={}
         record=get(c,'protected',{})
@@ -263,7 +287,7 @@ def data():
             j=json.loads(r['data'])
             m=assess(j,p)
             if j['key'].startswith('gh:') and not j.get('imported') and j['key'].split(':')[1] not in terms(p['boards'])[:12]:
-                m['reasons'].append('Fonte desativada')
+                m['reasons'].append('Source disabled')
             f=screening.scoped(j,forms.get(j['key']))
             valid=bool(r['active'] and f and screening.eligible_listing(j,p) and time.time()-f['checked']<86400 and not m['reasons'])
             provider=j['key'].split(':')[0]
@@ -274,7 +298,7 @@ def data():
             if not valid and r['status']=='Nova':continue
             j['origins']=routing.describe(c,r['id'])
             j['stage']=get(c,'stage:'+str(r['id']),'')
-            j['destination']=routing.LABELS.get(provider,'Interna ou externa a confirmar' if provider=='lead' else 'Conferir no site')
+            j['destination']=routing.LABELS.get(provider,'Application destination to verify' if provider=='lead' else 'Conferir no site')
             j['locked']=routing.blocked(c,r['id'])
             j['available']=valid
             j['gap']=screening.experience_gap(j,p)
@@ -285,11 +309,11 @@ def data():
             j['resolved']=[]
             j['blocks'],j['extra']=screening.plan(j,p,f,answers,bool(doc),j['resolved'])
             if provider!='gh':
-                j['blocks']=['Confira os requisitos, preencha e envie no site. Fora do lote automático.']
+                j['blocks']=['Check the requirements and complete and submit the application on the site. Batch submission is unavailable.']
             if j['locked']:
-                j['blocks'].append('Já existe tentativa ou envio. Confira o histórico.')
+                j['blocks'].append('A submission or attempt is already recorded. Check the history.')
             if j['cover_required'] and (p['letter_mode']=='off' or (p['letter_mode']=='fixed' and not p['summary'].strip())):
-                j['blocks'].append('A carta é obrigatória. Confira as preferências de cartas.')
+                j['blocks'].append('A cover letter is required. Check your cover letter preferences.')
             j['codes']=[q['code'] for q in f['questions']] if f else []
             j['questions']=[]
             j['protected']=[]
@@ -311,11 +335,11 @@ def data():
             j.pop('description')
             jobs.append(dict(**j,**m,id=r['id'],status=r['status'],active=r['active']))
         p.pop('_personal')
-        definitions=get(c,'learned_defs',{})
-        for q in questions.values():
-            if q['fact'].startswith('learned_'):definitions.setdefault(q['fact'],[q['label'],q['options'] or 'text'])
+        p.pop('_resume_evidence',None)
+        common=facts.get_values(p)
+        definitions={key:value for key,value in get(c,'learned_defs',{}).items() if key in common}
         return dict(factDefs={**facts.DEFS,**definitions},protectedVersion=record.get('version',''),choices=preferences.OPTIONS,modes=preferences.MODES,jobs=sorted(jobs,key=lambda j:-(j['score']+(j.get('semantic') or 0)*.35)),questions=list(questions.values()),
-                    answers=answers,pdf=dict(hash=doc[0],size=doc[1]) if doc else None,ai=semantic.available(),p=p,cv=get(c,'cv',''),states=states,browser=assist.BROWSER,
+                    answers=answers,pdf=dict(hash=doc[0],size=doc[1]) if doc else None,ai=semantic.available(),p=p,cv=cv_text,cvSuggestions=resume_profile.extract(cv_text) if doc else {},cvKeepsProfile=True,states=states,browser=assist.BROWSER,
                     health=get(c,'health',{}),last=get(c,'last',0))
 
 def nationality_choices(c):
@@ -330,11 +354,14 @@ class FormChoice(BaseModel):
 
 @app.post('/other/{action}')
 def handle_other(action:str,choice:FormChoice|None=None):
-    with db() as c:p=profile(c)
-    if action=='fill' and not p['verified']:raise HTTPException(400,'Confira o perfil antes de preencher formulários.')
+    with db() as c:
+        p=profile(c)
+        if action in ('scan','fill') and c.execute('select 1 from documents').fetchone():
+            add_resume_evidence(p,get(c,'cv',''))
+    if action=='fill' and not p['verified']:raise HTTPException(400,'Review your profile before filling out forms.')
     if action=='start':
         portal=choice.portal if choice else 'blank'
-        if portal not in other_forms.PORTALS:raise HTTPException(400,'Portal desconhecido.')
+        if portal not in other_forms.PORTALS:raise HTTPException(400,'Unknown job site.')
         url=None
         try:
             if choice and choice.url:
@@ -359,7 +386,7 @@ def handle_other(action:str,choice:FormChoice|None=None):
                         c.execute('update jobs set status=? where id=?',(submission.PENDING,job))
                         c.execute('insert into events values(?,?,unixepoch())',(job,submission.PENDING))
         if action=='scan' and not p['verified'] and not result.get('message'):
-            result['message']='Confirme os dados do perfil antes de preencher.'
+            result['message']='Confirm your profile information before filling the form.'
         if action=='scan' and result['missing']:
             with db() as c:
                 c.execute('begin immediate')
@@ -369,8 +396,8 @@ def handle_other(action:str,choice:FormChoice|None=None):
                         defs.setdefault(key,[title,kind])
                 put(c,'learned_defs',defs)
         return result
-    except ValueError as exc:raise HTTPException(409,str(exc) or 'Confira a aba assistida antes de continuar.')
-    except Exception:raise HTTPException(409,'Confira a aba de candidatura HTTPS, conclua eventuais verificações e analise os campos novamente.')
+    except ValueError as exc:raise HTTPException(409,str(exc) or 'Check the assistant browser tab before continuing.')
+    except Exception:raise HTTPException(409,'Check the HTTPS application tab, complete any verification, then scan the fields again.')
 
 @app.post('/personal/read')
 def read_personal():
@@ -386,7 +413,7 @@ def save_personal(values:dict[str,str]):
     with db() as c:
         c.execute('begin immediate')
         record=get(c,'protected',{})
-        if values.pop('version','')!=record.get('version',''):raise HTTPException(409,'Dados alterados. Reabra a tela.')
+        if values.pop('version','')!=record.get('version',''):raise HTTPException(409,'The data changed. Reopen this dialog.')
         countries=nationality_choices(c)
         old=personal.decode(record).get('nationality')
         if old:countries.append(old)
@@ -397,15 +424,16 @@ def save_personal(values:dict[str,str]):
 
 @app.post('/profile')
 def save(p:Profile):
-    if p.verified and not p.name.strip(): raise HTTPException(400,'Informe o nome para confirmar.')
+    if p.verified and not p.name.strip(): raise HTTPException(400,'Enter your name to confirm your profile.')
     with db() as c:
+        c.execute('begin immediate')
         old=profile(c)
         new=p.model_dump()
         try:
             common=facts.get_values(new)
             if common.get('home_permit')!='Sim':common.pop('permit_type',None)
             if common.get('permit_type')!='Até uma data':common.pop('permit_until',None)
-            elif not common.get('permit_until'):raise HTTPException(400,'Informe a data de validade da autorização.')
+            elif not common.get('permit_until'):raise HTTPException(400,'Enter the work authorization expiration date.')
             if new['common']:new['common']=json.dumps(common,ensure_ascii=False)
             defs=get(c,'learned_defs',{})
             for form in get(c,'forms',{}).values():
@@ -413,10 +441,8 @@ def save(p:Profile):
                     k=facts.memory_key(q)
                     if k and k in common:defs.setdefault(k,[q['label'],q['options'] or 'text'])
             put(c,'learned_defs',defs)
-        except (ValueError,TypeError):raise HTTPException(400,'Confira os dados e links HTTPS do perfil.')
+        except (ValueError,TypeError):raise HTTPException(400,'Check your profile information and HTTPS links.')
 
-        if set(terms(p.skills)) & set(terms(p.ai_skills)):
-            raise HTTPException(400,'Deixe cada tecnologia em uma única lista de competências.')
         if p.employment=='unemployed':
             new.update(employer='',current_pay='',share_pay=False,variable_pay='',variable_details='')
         if p.variable_pay!='yes':new['variable_details']=''
@@ -442,39 +468,45 @@ def save_answers(values:dict[str,str]):
     with db() as c:
         c.execute('begin immediate')
         p=profile(c)
+        candidate=dict(p)
+        if c.execute('select 1 from documents').fetchone():
+            add_resume_evidence(candidate,get(c,'cv',''))
         common=facts.get_values(p)
         definitions=get(c,'learned_defs',{})
         available={q['code']:q for key,f in get(c,'forms',{}).items() for q in screening.scoped({'key':key},f)['questions'] if not q['manual'] and not personal.key(q)}
         answers=get(c,'answers',{})
         for k,v in sorted(values.items(),key=lambda pair:bool(available.get(pair[0],{}).get('permit_followup'))):
-            if k not in available or len(v)>2000: raise HTTPException(400,'Confira as respostas atuais.')
+            if k not in available or len(v)>2000: raise HTTPException(400,'Review the current answers.')
             q=available[k]
             values_list=v.strip().splitlines()
             if v.strip() and q['options'] and (any(x not in q['options'] for x in values_list) or (len(values_list)>1 and (q['kind']!='multi_value_multi_select' or any(screening.is_none(x) for x in values_list)))):
-                raise HTTPException(400,'Confira as opções. Nada a declarar não pode ser combinado com outra declaração.')
+                raise HTTPException(400,'Review the options. “Nothing to declare” cannot be combined with another declaration.')
             if facts.fact_key(q) in ('home_permit','permit_type') and v.strip() and (k in answers or facts.fact_key(q) in common):
-                raise HTTPException(400,'Atualize a autorização e sua validade em Meu perfil → Respostas.')
+                raise HTTPException(400,'Update your work authorization and expiration under My profile → Answers.')
             if facts.fact_key(q)=='home_location' and not p['residence'] and v.strip() and len(v.strip())<=200:
                 p['residence']=v.strip()
                 put(c,'profile',p)
                 continue
-            if k not in answers and facts.learn(q,v.strip(),common):
+            fact=facts.fact_key(q)
+            preserve_specific=(fact in facts.RESIDENCE_KEYS or fact in facts.ENGLISH_KEYS or not fact) and (
+                screening.resolve(q,candidate,{})[1] in ('perfil','curriculo'))
+            if k not in answers and not preserve_specific and facts.learn(q,v.strip(),common):
                 key=facts.reusable_key(q)
                 if key.startswith(('time_','learned_')):definitions[key]=[q['label'],'duration' if key.startswith('time_') else q['options'] or 'text']
                 continue
-            if q.get('permit_followup') and v.strip():raise HTTPException(400,'Defina a autorização e a validade em Meu perfil → Respostas.')
+            if q.get('permit_followup') and v.strip():raise HTTPException(400,'Set your work authorization and expiration under My profile → Answers.')
             if v.strip():answers[k]=v.strip()
             else:answers.pop(k,None)
         if common!=facts.get_values(p):
             p['common']=json.dumps(common,ensure_ascii=False)
-            if len(p['common'])>100000:raise HTTPException(400,'Limite do perfil atingido.')
+            if len(p['common'])>100000:raise HTTPException(400,'Profile size limit reached.')
             put(c,'profile',p)
             put(c,'learned_defs',definitions)
         put(c,'answers',answers)
 
 @app.post('/rank')
 def rank():
-    if not semantic.available():raise HTTPException(503,'Modelo local indisponível.')
+    if not semantic.available():raise HTTPException(503,'Local model unavailable.')
     with db() as c:
         p=profile(c)
         forms=get(c,'forms',{})
@@ -488,7 +520,7 @@ def rank():
 async def cv(req:Request):
     raw=await req.body()
     try: return import_cv(raw)
-    except Exception: raise HTTPException(400,'Use um PDF com texto de até 8 MB e 15 páginas.')
+    except Exception: raise HTTPException(400,'Use a PDF with selectable text, up to 8 MB and 15 pages.')
 
 @app.post('/refresh')
 def search(): return refresh()
@@ -503,12 +535,12 @@ class Manual(BaseModel):
 @app.post('/manual')
 def manual(j:Manual):
     try: url=routing.public_url(j.url)
-    except ValueError: raise HTTPException(400,'Confira o endereço HTTPS.')
+    except ValueError: raise HTTPException(400,'Check the HTTPS address.')
     with db() as c:
-        if c.execute('select 1 from jobs where url=?',(url,)).fetchone(): raise HTTPException(409,'Vaga já cadastrada.')
+        if c.execute('select 1 from jobs where url=?',(url,)).fetchone(): raise HTTPException(409,'This job is already recorded.')
         identity=routing.identify(url)
         refs={':'.join(identity):url} if identity else {}
-        if any(routing.lookup(c,ref) for ref in refs):raise HTTPException(409,'Requisição já cadastrada.')
+        if any(routing.lookup(c,ref) for ref in refs):raise HTTPException(409,'This requisition is already recorded.')
         routing.save(c,dict(j.model_dump(),url=url,key='manual:'+url,posted=''),refs,verified=False)
 
 class ImportRoute(BaseModel):
@@ -534,12 +566,12 @@ def import_link(request:ImportRoute):
             if not form or not screening.opportunity(j):raise ValueError()
             j['imported']=True
         except Exception:
-            raise HTTPException(409,'A Greenhouse não confirmou uma vaga aberta com formulário compatível. Confira no site.')
+            raise HTTPException(409,'Greenhouse did not confirm an open job with a supported form. Check the company site.')
     else:
         if len(identity)==2:
-            if len(origins)>1:raise HTTPException(400,'Importe um anúncio interno por vez.')
+            if len(origins)>1:raise HTTPException(400,'Import one listing hosted on the job site at a time.')
             key='lead:'+key
-        j=dict(key=key,url=url,title=request.title.strip() or 'Anúncio '+identity[-1],
+        j=dict(key=key,url=url,title=request.title.strip() or 'Listing '+identity[-1],
                company=request.company.strip() or (identity[1] if len(identity)==3 else 'Empresa a conferir'),
                location='A confirmar',description='',posted='')
     with db() as c:
@@ -547,7 +579,7 @@ def import_link(request:ImportRoute):
         try:
             job=routing.save(c,j,origins,verified=bool(form))
         except (ValueError,sqlite3.IntegrityError):
-            raise HTTPException(409,'Origem associada a outra requisição. Confira os links antes de continuar.')
+            raise HTTPException(409,'This source is linked to another requisition. Review the links before continuing.')
         if form:
             forms=get(c,'forms',{})
             forms[key]=form
@@ -571,9 +603,9 @@ def detail(i:int):
 def get_letter(i:int):
     import letters
     body=detail(i)['draft']
-    if not body:raise HTTPException(404,'Sem carta para esta vaga.')
+    if not body:raise HTTPException(404,'No cover letter for this job.')
     try: raw=letters.pdf_bytes(body)
-    except ValueError: raise HTTPException(400,'Confira a formatação da carta.')
+    except ValueError: raise HTTPException(400,'Check the cover letter formatting.')
     return Response(raw,media_type='application/pdf',headers={'Content-Disposition':'attachment; filename=carta.pdf'})
 
 class Change(BaseModel):
@@ -587,7 +619,7 @@ def change(i:int,a:Change):
         c.execute('begin immediate')
         current=c.execute('select status from jobs where id=?',(i,)).fetchone()
         if a.status==submission.BUSY or (current and current[0]==submission.BUSY):
-            raise HTTPException(409,'Envio pendente. Aguarde o processamento.')
+            raise HTTPException(409,'Submission is processing. Wait for it to finish.')
         if current and current[0] in ('Conferir envio','Enviada','Entrevista','Recusada'):
             if not c.execute('select 1 from events where job=? and status=?',(i,current[0])).fetchone():
                 c.execute('insert into events values(?,?,unixepoch())',(i,current[0]))
@@ -599,12 +631,12 @@ def prefill(i:int):
     with db() as c:
         p=profile(c)
         r=c.execute("select * from jobs where id=? and active=1 and source like 'gh:%' and status in ('Nova','Salva','Revisada','CAPTCHA','Login')",(i,)).fetchone()
-        if not assist.BROWSER or not r or not p['verified'] or not assist.permitted(r['url']): raise HTTPException(400,'Use a página oficial.')
-        if routing.blocked(c,i) or routing.greenhouse(r['url'])!=tuple(r['source'].split(':')[1:]):raise HTTPException(409,'Confira a requisição e o histórico.')
-        if screening.experience_gap(json.loads(r['data']),p):raise HTTPException(409,'Experiência prática obrigatória não atendida.')
+        if not assist.BROWSER or not r or not p['verified'] or not assist.permitted(r['url']): raise HTTPException(400,'Use the official application page.')
+        if routing.blocked(c,i) or routing.greenhouse(r['url'])!=tuple(r['source'].split(':')[1:]):raise HTTPException(409,'Check the requisition and history.')
+        if screening.experience_gap(json.loads(r['data']),p):raise HTTPException(409,'Required hands-on experience is missing.')
         fields=screening.fields(p)
     try: result=assist.worker.submit(assist.open_form,DATA/assist.PROFILE,r['url'],fields).result()
-    except Exception: raise HTTPException(503,'Não consegui abrir o assistente. Use o link da vaga.')
+    except Exception: raise HTTPException(503,'The assistant browser could not open. Use the job link.')
     if result in ('Login','CAPTCHA'):
         with db() as c:
             if c.execute('update jobs set status=? where id=? and status=?',(result,i,r['status'])).rowcount:
@@ -622,67 +654,68 @@ class Authorization(BaseModel):
 
 @app.post('/submit/{i}')
 def submit(i:int,a:Authorization):
-    if not a.confirm: raise HTTPException(400,'Autorize esta candidatura.')
+    if not a.confirm: raise HTTPException(400,'Authorize this application.')
     try:
         if a.digest:
             with db() as c: pdf=c.execute('select pdf from documents where digest=?',(a.digest,)).fetchone()[0]
         else:pdf=base64.b64decode(a.pdf,validate=True)
         if not pdf.startswith(b'%PDF') or len(pdf)>8000000 or not PdfReader(io.BytesIO(pdf)).pages: raise ValueError()
-    except Exception: raise HTTPException(400,'Selecione um PDF válido de até 8 MB.')
+    except Exception: raise HTTPException(400,'Select a valid PDF up to 8 MB.')
     with db() as c:
         rec=c.execute('select data from jobs where id=?',(i,)).fetchone()
         if not rec: raise HTTPException(404)
         listing=json.loads(rec[0])
         if routing.blocked(c,i) or listing['url']!=a.url:
-            raise HTTPException(409,'Confira o histórico e o endereço da vaga.')
+            raise HTTPException(409,'Check the history and job address.')
         if listing['key'] not in get(c,'forms',{}) or not screening.eligible_listing(listing,profile(c)):
-            raise HTTPException(409,'Atualize a vaga e confira o formulário antes de enviar.')
+            raise HTTPException(409,'Refresh the job and review the form before submitting.')
     fresh=screening.inspect(listing)
-    if not fresh: raise HTTPException(409,'Não foi possível validar a vaga.')
+    if not fresh: raise HTTPException(409,'The job could not be verified.')
     with db() as c:
         c.execute('begin immediate')
         p=profile(c)
         j=c.execute('select * from jobs where id=?',(i,)).fetchone()
         if not assist.BROWSER or not j or not p['verified'] or not j['active'] or not j['source'].startswith('gh:') or j['url']!=a.url or not assist.permitted(a.url):
-            raise HTTPException(409,'Perfil ou destino inválido. Atualize o painel.')
+            raise HTTPException(409,'Invalid profile or destination. Refresh the dashboard.')
         if routing.blocked(c,i) or routing.greenhouse(a.url)!=tuple(j['source'].split(':')[1:]) or j['status'] not in ('Nova','Salva','Revisada','CAPTCHA','Login',submission.REVIEW):
-            raise HTTPException(409,'Já houve tentativa ou envio. Confira o histórico antes de prosseguir manualmente.')
+            raise HTTPException(409,'A submission or attempt is already recorded. Check the history before continuing manually.')
         if screening.experience_gap(json.loads(j['data']),p):
-            raise HTTPException(409,'O anúncio exige experiência prática que o perfil não confirma.')
+            raise HTTPException(409,'The listing requires hands-on experience your profile does not confirm.')
         fields=screening.fields(p)
         current=json.loads(j['data'])
         known=get(c,'forms',{}).get(j['source'])
         if (not known or time.time()-known['checked']>86400 or listing!=current
                 or not screening.eligible_listing(current,p)
                 or any(fresh.get(k)!=known.get(k) for k in ('resume','questions','updated','cover','cover_required'))):
-            raise HTTPException(409,'Formulário alterado ou vencido. Atualize e confira a vaga.')
+            raise HTTPException(409,'The form changed or expired. Refresh and review the job.')
         if a.digest and not c.execute('select 1 from documents where digest=?',(a.digest,)).fetchone():
-            raise HTTPException(409,'O currículo mudou. Confira a candidatura.')
+            raise HTTPException(409,'Your resume changed. Review the application again.')
         record=get(c,'protected',{})
         p['_personal']=personal.decode(record)
+        if c.execute('select 1 from documents').fetchone():add_resume_evidence(p,get(c,'cv',''))
         reasons,extra=screening.plan(listing,p,fresh,get(c,'answers',{}),bool(a.digest))
         match=assess(listing,p)
         if a.batch and (reasons or match['reasons'] or match['unknown'] or j['status'] not in ('Nova','Salva','Revisada')):
-            raise HTTPException(409,'Verifique os requisitos antes de enviar.')
+            raise HTTPException(409,'Check the requirements before submitting.')
         fields.update(extra)
         field=known.get('cover')
         if field and p['letter_mode']!='off':
             body=draft(current,p,assess(current,p))
             if body:
-                if a.fields.get(field)!=body:raise HTTPException(409,'A carta mudou. Revise a candidatura novamente.')
+                if a.fields.get(field)!=body:raise HTTPException(409,'The cover letter changed. Review the application again.')
                 fields[field]=body
         if known.get('cover_required') and not fields.get(field):
-            raise HTTPException(409,'Esta vaga exige uma carta. Revise o perfil ou complete no site.')
+            raise HTTPException(409,'This job requires a cover letter. Review your profile or complete the application on the company site.')
         if a.fields!=fields or not p['surname'].strip() or '@' not in p['email']:
-            raise HTTPException(400,'Confira nome, sobrenome e e-mail em Meu perfil.')
+            raise HTTPException(400,'Check your first name, last name, and email under My profile.')
         for question in (known or {}).get('questions',[]):
             field=question['name']
             key=personal.key(question)
             if not key or field not in fields:continue
             if not a.protected_version or a.protected_version!=record.get('version') or fields[field]!=personal.mask(key):
-                raise HTTPException(409,'Confira e autorize o uso dos dados pessoais para esta candidatura.')
+                raise HTTPException(409,'Review and authorize sharing personal data for this application.')
             fields[field]=personal.answer(question,p['_personal'])
-            if not fields[field]:raise HTTPException(409,'Resposta pessoal incompatível com o formulário.')
+            if not fields[field]:raise HTTPException(409,'The personal answer does not match the form.')
         c.execute('update jobs set status=? where id=?',(submission.BUSY,i))
         c.execute('insert into events values(?,?,unixepoch())',(i,submission.BUSY))
     try:

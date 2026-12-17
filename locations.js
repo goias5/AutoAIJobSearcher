@@ -9,19 +9,19 @@ async function setupLocations() {
  placeValue.value = d.p.places || ''
  countryValue.value = d.p.countries || ''
  const loading = document.createElement('p')
- loading.textContent = 'Carregando cidades, regiões e países…'
+ loading.textContent = 'Loading cities, regions, and countries…'
  root.replaceChildren(loading)
 
  let data
  try {
   locationCatalog ||= fetch('/geo/locations.json').then(response => {
-   if (!response.ok) throw new Error('Catálogo indisponível')
+   if (!response.ok) throw new Error('Location catalog unavailable')
    return response.json()
   })
   data = await locationCatalog
  } catch {
   locationCatalog = undefined
-  loading.textContent = 'Catálogo indisponível. Reabra as preferências para tentar novamente.'
+  loading.textContent = 'The location catalog is unavailable. Reopen your profile to try again.'
   return
  }
  if (!loading.isConnected) return
@@ -36,32 +36,33 @@ async function setupLocations() {
  }
  const selectedCountries = new Set(countryValue.value.split(',').map(code => code.trim().toUpperCase()).filter(Boolean))
  const names = data.countries
- const countryName = code => names[code]?.[0] || code
+ const regionNames = new Intl.DisplayNames('en', {type:'region', fallback:'none'})
+ const countryName = code => regionNames.of(code.toUpperCase()) || names[code]?.[0] || code
  const placeLabel = item => typeof item === 'string' ? item : [item.name, item.region, countryName(item.country)].filter(Boolean).join(', ')
  const labelKey = item => locationQuery(placeLabel(item))
 
  root.innerHTML = '<div style="grid-column:1/-1;min-width:0">' +
-  '<label for="cityQuery">Cidades e regiões</label>' +
-  '<input id="cityQuery" type="search" placeholder="Ex.: Goiânia ou Goiás" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cityResults">' +
-  '<div id="cityResults" role="listbox" aria-label="Sugestões de localidades" hidden style="max-height:15rem;overflow:auto"></div>' +
-  '<div id="cityChips" aria-label="Localidades selecionadas" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem"></div>' +
-  '<details style="margin-top:.65rem"><summary id="countrySummary">Países e territórios</summary>' +
-  '<label for="countryQuery">Pesquisar país ou território</label>' +
-  '<input id="countryQuery" type="search" placeholder="Ex.: Brasil ou BR" autocomplete="off">' +
+  '<label for="cityQuery">Cities and regions</label>' +
+  '<input id="cityQuery" type="search" placeholder="Example: Goiânia or Goiás" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cityResults">' +
+  '<div id="cityResults" role="listbox" aria-label="Location suggestions" hidden style="max-height:15rem;overflow:auto"></div>' +
+  '<div id="cityChips" aria-label="Selected locations" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem"></div>' +
+  '<details style="margin-top:.65rem"><summary id="countrySummary">Countries and territories</summary>' +
+  '<label for="countryQuery">Search for a country or territory</label>' +
+  '<input id="countryQuery" type="search" placeholder="Example: Brazil or BR" autocomplete="off">' +
   '<div id="countryResults" style="max-height:14rem;overflow:auto"></div></details>' +
-  '<div id="countryChips" aria-label="Países selecionados" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem"></div>' +
-  '<small>As vagas podem corresponder a qualquer cidade, região ou país selecionado.</small></div>'
+  '<div id="countryChips" aria-label="Selected countries" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem"></div>' +
+  '<small>Jobs can match any selected city, region, or country.</small></div>'
 
  const cityInput = $('cityQuery')
  const cityResults = $('cityResults')
  const countryInput = $('countryQuery')
  const countryResults = $('countryResults')
- const countries = Object.keys(names).sort((a, b) => countryName(a).localeCompare(countryName(b), 'pt-BR'))
+ const countries = Object.keys(names).sort((a, b) => countryName(a).localeCompare(countryName(b), 'en'))
  const regions = data.places.map(([name, region, country, code, kind = 'city', aliases = []]) => {
   const item = {name, region, country, code, kind}
   const labels = [name, ...aliases].map(label => label.toLowerCase())
   const nameKeys = labels.map(locationQuery)
-  return {item, labels, nameKeys, fullKey: locationQuery([placeLabel(item), code].join(' ')).replaceAll(',', '')}
+  return {item, labels, nameKeys, fullKey: locationQuery([placeLabel(item), ...(names[country] ?? []), code].join(' ')).replaceAll(',', '')}
  })
  const flag = code => {
   const img = document.createElement('img')
@@ -76,7 +77,7 @@ async function setupLocations() {
  const chip = (text, remove, code) => {
   const button = document.createElement('button')
   button.type = 'button'
-  button.setAttribute('aria-label', 'Remover ' + text)
+  button.setAttribute('aria-label', 'Remove ' + text)
   if (code) button.append(flag(code), ' ')
   button.append(text + ' ×')
   button.addEventListener('click', remove)
@@ -140,7 +141,7 @@ async function setupLocations() {
     row.setAttribute('role', 'option')
     row.setAttribute('aria-selected', 'false')
     row.style.cssText = 'display:block;width:100%;text-align:left;margin:.2rem 0'
-    row.textContent = typeof item === 'string' ? 'Adicionar “' + item + '”' : placeLabel(item)
+    row.textContent = typeof item === 'string' ? 'Add “' + item + '”' : placeLabel(item)
     row.addEventListener('mousedown', event => event.preventDefault())
     row.addEventListener('click', () => pick(index))
     cityResults.append(row)
@@ -189,7 +190,7 @@ async function setupLocations() {
 
  function drawCountries() {
   const query = locationQuery(countryInput.value)
-  const shown = countries.filter(code => [code, ...names[code]].some(name => locationQuery(name).includes(query)))
+  const shown = countries.filter(code => [code, countryName(code), ...names[code]].some(name => locationQuery(name).includes(query)))
   const rows = shown.map(code => {
    const label = document.createElement('label')
    label.style.cssText = 'display:flex;align-items:center;gap:.45rem;margin:.25rem 0'
@@ -206,12 +207,12 @@ async function setupLocations() {
    label.append(box, flag(code), countryName(code))
    return label
   })
-  countryResults.replaceChildren(...(rows.length ? rows : ['Nenhum país encontrado.']))
+  countryResults.replaceChildren(...(rows.length ? rows : ['No countries found.']))
  }
 
  function drawCountryChips() {
   const count = selectedCountries.size
-  $('countrySummary').textContent = 'Países e territórios' + (count ? ' (' + count + ')' : '')
+  $('countrySummary').textContent = 'Countries and territories' + (count ? ' (' + count + ')' : '')
   $('countryChips').replaceChildren(...[...selectedCountries].map(code => chip(countryName(code), () => {
    selectedCountries.delete(code)
    const box = [...countryResults.querySelectorAll('input')].find(input => input.dataset.country === code)

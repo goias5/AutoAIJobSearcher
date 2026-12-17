@@ -4,7 +4,7 @@
 
 | Portal | Busca | Destino e redirecionamento | Preenchimento | Anexo | Envio | Confirmação | Login | Testes locais |
 |---|---|---|---|---|---|---|---|---|
-| Greenhouse | API pública por empresa e importação individual | Quadro e ID conferidos com API | Campos compatíveis e revisão | PDF e carta | Autorização individual ou lote | Evidência na tela ou conferir | Se solicitado | Formulário, anexos, bloqueios, lote, corrida e reinício |
+| Greenhouse | API pública por empresa e importação individual | Quadro e ID conferidos com API | Campos compatíveis, respostas do perfil ou currículo confirmado e revisão | PDF e carta | Autorização individual ou lote | Evidência na tela ou conferir | Se solicitado | Formulário, anexos, respostas do currículo, bloqueios, lote, corrida e reinício |
 | LinkedIn Jobs | Pesquisa manual com termo e importação | Anúncio interno ou destino externo informado/observado | Manual no portal | Manual | Manual | Manual | Pode exigir | IDs, pesquisa, aba externa e deduplicação |
 | Indeed Brasil | Pesquisa manual com termo e importação | Interno ou externo informado/observado | Manual no portal | Manual | Manual | Manual | Pode exigir | IDs, pesquisa e mesma vaga da outra fonte |
 | Lever | API pública por empresa e link | Página hospedada e /apply | Orientação por etapa | Manual | Manual | Conferir | Conforme empresa | JSON simulado, filtro, expiração da lista e identificação |
@@ -15,6 +15,19 @@
 | We Work Remotely | Indisponível | Identificação local apenas | — | — | — | — | Não testado | Formato de link e bloqueio |
 
 A [Job Board API](https://docs.greenhouse.io/job-board.html) documenta leitura pública e credencial da organização para o POST. O app mantém o envio pelo navegador somente com autorização e onde permitido. A consulta pública não concede permissão geral de automação. Consulte [fontes e restrições de idade](FONTES_PORTAIS.md) e [regras dos destinos](DESTINOS.md). Consulta documental em 16/12/2026.
+
+## Interface local
+
+| Tela | Capacidade atual | Validação | Limite |
+|---|---|---|---|
+| Idioma da interface | Painel em `/` e apresentação em `/apresentacao` em inglês, com rótulos de status independentes dos valores salvos | Edge em 360 e 1440 px. Testes locais de perfil, status, filtros e perguntas em português e inglês | Anúncios, perguntas e respostas de portais mantêm o idioma de origem. Cartas seguem a preferência do perfil |
+| Minhas vagas em `/` | Abas, filtro, orientação inicial, perfil e revisão de lote. Pendências no início do detalhe e correspondências do perfil sem notas numéricas | Edge com 360 e 1440 px, base vazia e vaga simulada | Sem acesso remoto |
+| Respostas automáticas Greenhouse | Residência do perfil no campo nativo, inclusive no seletor de localização, e resposta negativa para perguntas reconhecidas sobre conhecer alguém na empresa | Plano simulado em português e inglês, visualização no Edge e seletor simulado | O navegador só seleciona uma localização correspondente e única. Confirmação em formulários reais continua pendente |
+| Candidaturas em lote | Acesso pelo painel ou perfil, consentimento para a lista e resultado por vaga com total confirmado. Carta visível no detalhe quando há campo compatível e conteúdo | Edge com submissões simuladas, incluindo resultado incerto | A busca agendada apenas coleta. Envio condicionado à autorização do lote e à permissão no destino |
+| Currículo e Central de respostas | Troca do PDF com preservação do perfil e das respostas. Sugestões de formação, links, residência, contato e idiomas | Primeira importação e troca com PDF fictício, SQLite temporário e Edge. Reutilização de respostas compatíveis em português e inglês com formulário simulado | Formatos reconhecidos no texto do PDF. Novo arquivo requer confirmação do perfil. Opções ambíguas e perguntas sem evidência ficam para revisão |
+| Prática com ferramentas e tecnologias de IA | Registro opcional de ferramentas, modelos e plataformas usados diretamente. Consulta às anotações anteriores | Salvamento, reabertura e carta automática no Edge com SQLite temporário. Preservação na troca do PDF sintético | Registro local do perfil |
+| Dados protegidos | CPF, nacionalidade e inclusão permanecem salvos na troca do PDF. Uma pergunta sobre deficiência ou neurodiversidade, com reaproveitamento em perguntas compatíveis | Edge, SQLite temporário e formulários simulados | Perguntas mais específicas ficam para revisão quando a resposta salva não se aplica |
+| Apresentação em `/apresentacao` | Prévia fictícia, etapas, dúvidas frequentes e retorno ao painel | Navegação local nas duas larguras | Sem publicação ou instalador web |
 
 ## Validações ainda necessárias
 

@@ -52,6 +52,7 @@ def handle(d,url,fields,pdf=None):
         if len(forms)!=1: return s.REVIEW
         form=forms[0]
         count=0
+        verified_fields=dict(fields)
         for key,value in fields.items():
             if not value: continue
             if key=='cover_letter':continue
@@ -63,6 +64,7 @@ def handle(d,url,fields,pdf=None):
                     if not matches[0].is_selected():matches[0].click()
                 continue
             els=visible(form,'textarea#cover_letter_text' if key=='cover_letter_text' else 'input#'+key+',select#'+key+',textarea#'+key)
+            if key=='location':els+=visible(form,'input#candidate-location[role=combobox]')
             if not els and (key=='phone' or pdf is None): continue
             if len(els)!=1 or d.current_url!=url: return s.REVIEW
             el=els[0]
@@ -75,7 +77,13 @@ def handle(d,url,fields,pdf=None):
                 continue
             if el.get_attribute('role')=='combobox' and pdf is not None:
                 if el.get_property('value'):return s.REVIEW
-                el.click()
+                if key=='location':el.send_keys(value)
+                else:el.click()
+                if key=='location':
+                    candidates=WebDriverWait(d,3.5).until(lambda browser:visible(browser,'[role=option]'))
+                    value=s.location_option(value,[o.text.strip() for o in candidates])
+                    if not value:return s.REVIEW
+                    verified_fields[key]=value
                 options=WebDriverWait(d,2).until(lambda browser:[o for o in visible(browser,'[role=option]') if o.text.strip()==value])
                 if len(options)!=1 or d.current_url!=url:return s.REVIEW
                 options[0].click()
@@ -86,7 +94,7 @@ def handle(d,url,fields,pdf=None):
                 el.send_keys(value)
                 count+=1
             if pdf is not None and el.get_property('value')!=value: return s.REVIEW
-        if pdf is None: return f'{count} campo(s) preenchido(s). Confira o Firefox.'
+        if pdf is None: return f'Filled {count} field(s). Review the form in Firefox.'
         files=form.find_elements('css selector','input#resume[type=file]')
         if len(files)!=1 or files[0].get_property('value') or d.current_url!=url: return s.REVIEW
         blocked=stop(d)
@@ -108,7 +116,7 @@ def handle(d,url,fields,pdf=None):
         button=buttons[0]
         def confirmed(browser):
             return any(s.DONE.fullmatch(e.text.strip()) for e in visible(browser,'h1,h2,h3,[role=status]'))
-        if confirmed(d) or not d.execute_script('return ('+s.READY+')(arguments[0],arguments[1])',form,fields): return s.REVIEW
+        if confirmed(d) or not d.execute_script('return ('+s.READY+')(arguments[0],arguments[1])',form,verified_fields): return s.REVIEW
         if not d.execute_script('return arguments[0].files.length===1 && arguments[0].files[0].size===arguments[1]',files[0],len(pdf)): return s.REVIEW
         blocked=stop(d)
         if blocked: return blocked

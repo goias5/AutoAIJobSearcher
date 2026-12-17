@@ -48,7 +48,7 @@ def test_assisted_search_encodes_query(portal, host, param):
     assert parts.scheme == "https"
     assert parts.hostname == host
     assert parse_qs(parts.query) == {param: ["Ciência de dados & Python"]}
-    with pytest.raises(ValueError, match="palavra-chave"):
+    with pytest.raises(ValueError, match="search keyword"):
         sources.search(portal, " ")
 
 
@@ -62,5 +62,5 @@ def test_restricted_portals_support_only_local_identification(portal):
 
 @pytest.mark.parametrize("portal", ["linkedin", "indeed"])
 def test_manual_sources_report_collection_unavailable(portal):
-    with pytest.raises(ValueError, match="Coleta automática indisponível"):
+    with pytest.raises(ValueError, match="Automatic search is unavailable"):
         sources.discover(portal, "Python")
